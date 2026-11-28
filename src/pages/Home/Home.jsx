@@ -231,7 +231,7 @@ export const Home = ({ onToggleWishlist = () => { }, wishlist = [] }) => {
             <div className="hp-gift-overlay">
               <h3 className="hp-gift-title">Newborn Gift Box</h3>
               <p className="hp-gift-desc">Browse newborn essentials that make thoughtful gifts.</p>
-              <Link to="/shop?category=newborn" className="hp-btn-rose hp-btn-sm">Shop Newborn Essentials <span className="hp-btn-icon-circle"><img src="/assets/icons/right_arrow.png" alt="Arrow" width="28" height="28" style={{ display: 'block' }} /></span></Link>
+              <Link to="/gift-boxes" className="hp-btn-rose hp-btn-sm">Build a Gift Box <span className="hp-btn-icon-circle"><img src="/assets/icons/right_arrow.png" alt="Arrow" width="28" height="28" style={{ display: 'block' }} /></span></Link>
             </div>
           </div>
           <div className="hp-gift-card">
@@ -239,7 +239,7 @@ export const Home = ({ onToggleWishlist = () => { }, wishlist = [] }) => {
             <div className="hp-gift-overlay">
               <h3 className="hp-gift-title">Baby Shower Gifts</h3>
               <p className="hp-gift-desc">Explore beautifully curated gifts for baby showers and celebrations.</p>
-              <Link to="/shop?category=babyshower" className="hp-btn-rose hp-btn-sm">Explore Baby Shower Gifts <span className="hp-btn-icon-circle"><img src="/assets/icons/right_arrow.png" alt="Arrow" width="28" height="28" style={{ display: 'block' }} /></span></Link>
+              <Link to="/gift-boxes" className="hp-btn-rose hp-btn-sm">Build a Gift Box <span className="hp-btn-icon-circle"><img src="/assets/icons/right_arrow.png" alt="Arrow" width="28" height="28" style={{ display: 'block' }} /></span></Link>
             </div>
           </div>
         </div>

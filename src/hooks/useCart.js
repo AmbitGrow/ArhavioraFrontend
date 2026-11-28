@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../features/auth/AuthContext';
 import * as cartApi from '../services/api/cart';
+import { removeCartGiftBox } from '../services/api/giftBoxes';
 import { toApiError } from '../services/api/errors';
 import { clearDisplay, getCartCount, rememberDisplay, toCartView } from '../features/cart/cartUtils';
 
@@ -71,9 +72,32 @@ export const useCart = () => {
   const removeItem = useCallback((cartItemId) => mutate(() => cartApi.removeCartItem(cartItemId)), [mutate]);
   const clearCart = useCallback(() => mutate(() => cartApi.clearCart()), [mutate]);
 
-  const cartCount = useMemo(() => getCartCount(cart?.items), [cart]);
+  // Gift box endpoints do not return the cart, so the cart is re-read afterwards.
+  const removeGiftBox = useCallback(
+    async (cartGiftBoxId) => {
+      setBusy(true);
+      try {
+        await removeCartGiftBox(cartGiftBoxId);
+        await load();
+        return { ok: true };
+      } catch (e) {
+        await load();
+        return { ok: false, error: toApiError(e) };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [load]
+  );
 
-  return { cart, loading, error, busy, cartCount, reload: load, addToCart, updateQuantity, removeItem, clearCart };
+  const cartCount = useMemo(
+    () =>
+      getCartCount(cart?.items) +
+      (cart?.giftBoxes || []).reduce((sum, box) => sum + (Number(box.quantity) || 0), 0),
+    [cart]
+  );
+
+  return { cart, loading, error, busy, cartCount, reload: load, addToCart, updateQuantity, removeItem, clearCart, removeGiftBox };
 };
 
 export default useCart;

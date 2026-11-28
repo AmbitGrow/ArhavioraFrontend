@@ -91,7 +91,7 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
               <ChevronDownIcon size={12} color="#6E6862" />
             </Link>
 
-            <Link to="/shop?category=gifts" className="nav-item-link">
+            <Link to="/gift-boxes" className="nav-item-link">
               <span>Gift Guide</span>
             </Link>
           </div>
@@ -173,7 +173,7 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
             </div>
             <Link to="/shop?category=collections" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Collections</Link>
             <Link to="/#personalizer-section" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Personalize</Link>
-            <Link to="/shop?category=gifts" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Gift Guide</Link>
+            <Link to="/gift-boxes" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Gift Guide</Link>
             {isAuthenticated ? (
               <button type="button" className="mobile-nav-link" onClick={handleLogout}>Logout</button>
             ) : (

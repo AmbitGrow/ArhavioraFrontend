@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/Icons/Icons';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { formatMoney, formatCartTitle, flatTitle } from '../../utils/currency';
+import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
+import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import './Cart.css';
 
 export const Cart = ({
@@ -14,6 +16,7 @@ export const Cart = ({
   onReload,
   onUpdateQuantity,
   onRemoveItem,
+  onRemoveGiftBox,
   onProceedToCheckout,
 }) => {
   const navigate = useNavigate();
@@ -26,6 +29,8 @@ export const Cart = ({
   };
 
   const cartItems = cart?.items || [];
+  const giftBoxes = cart?.giftBoxes || [];
+  const giftBoxTemplates = useGiftBoxTemplates(giftBoxes.map((b) => b.giftBoxTemplateId));
 
   const breadcrumb = (
     <nav className="cart-breadcrumb" aria-label="breadcrumb">
@@ -67,7 +72,7 @@ export const Cart = ({
       </StatusPanel>
     );
   }
-  if (cartItems.length === 0) {
+  if (cartItems.length === 0 && giftBoxes.length === 0) {
     return (
       <div className="cart-page">
         {breadcrumb}
@@ -115,6 +120,8 @@ export const Cart = ({
 
       <div className="cart-body">
         <section className="cart-table-card" aria-label="Cart items">
+          {cartItems.length > 0 && (
+          <>
           <div className="cart-table-header">
             <span className="cart-col-product">PRODUCT</span>
             <span className="cart-col-qty">QUANTITY</span>
@@ -196,6 +203,26 @@ export const Cart = ({
               </li>
             ))}
           </ul>
+          </>
+          )}
+
+          {giftBoxes.map((box) => (
+            <LiveGiftBox
+              key={box.id}
+              box={box}
+              template={giftBoxTemplates[box.giftBoxTemplateId]}
+              actions={
+                <div className="status-panel-actions" style={{ marginTop: 12 }}>
+                  <Link to={`/gift-boxes/${box.giftBoxTemplateId}?box=${box.id}`} className="status-panel-cta is-outline">
+                    Edit gift box
+                  </Link>
+                  <button type="button" className="status-panel-cta is-outline" disabled={busy} onClick={() => onRemoveGiftBox?.(box.id)}>
+                    Remove
+                  </button>
+                </div>
+              }
+            />
+          ))}
         </section>
 
         <aside className="cart-sidebar">

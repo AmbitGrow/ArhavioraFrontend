@@ -17,6 +17,7 @@ import { NotFound } from './pages/NotFound/NotFound';
 import { Wishlist } from './pages/Wishlist/Wishlist';
 import { Account } from './pages/Account/Account';
 import { Orders } from './pages/Orders/Orders';
+import { GiftBoxes } from './pages/GiftBoxes/GiftBoxes';
 import { useWishlist } from './hooks/useWishlist';
 
 function AppLayout() {
@@ -34,6 +35,7 @@ function AppLayout() {
     addToCart,
     updateQuantity,
     removeItem,
+    removeGiftBox,
   } = useCart();
 
   const checkout = useCheckout({ onOrderPlaced: reloadCart });
@@ -69,6 +71,11 @@ function AppLayout() {
   const handleRemoveItem = async (cartItemId) => {
     const result = await removeItem(cartItemId);
     showToast(result.ok ? 'Item removed from cart' : result.error.message);
+  };
+
+  const handleRemoveGiftBox = async (cartGiftBoxId) => {
+    const result = await removeGiftBox(cartGiftBoxId);
+    showToast(result.ok ? 'Gift box removed from cart' : result.error.message);
   };
 
   const handleToggleWishlist = (productId, isAdded) => toggleWishlist(productId, isAdded);
@@ -143,6 +150,7 @@ function AppLayout() {
                 onReload={reloadCart}
                 onUpdateQuantity={handleUpdateQuantity}
                 onRemoveItem={handleRemoveItem}
+                onRemoveGiftBox={handleRemoveGiftBox}
                 onProceedToCheckout={handleProceedToCheckout}
               />
             }
@@ -173,6 +181,14 @@ function AppLayout() {
                 onFinish={checkout.finishOrder}
               />
             }
+          />
+          <Route
+            path="/gift-boxes"
+            element={<GiftBoxes cart={cart} cartLoading={cartLoading} onCartChanged={reloadCart} onToast={showToast} />}
+          />
+          <Route
+            path="/gift-boxes/:templateId"
+            element={<GiftBoxes cart={cart} cartLoading={cartLoading} onCartChanged={reloadCart} onToast={showToast} />}
           />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/account" element={<Account />} />

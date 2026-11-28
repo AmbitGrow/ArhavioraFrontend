@@ -60,6 +60,8 @@ export const toCartView = (cart) => {
   return {
     id: cart?.id ?? null,
     items,
+    // Backend gift boxes as returned (ids, quantities, backend prices).
+    giftBoxes: cart?.giftBoxes || [],
     giftBoxCount: (cart?.giftBoxes || []).length,
     itemsSubtotal: cart?.itemsSubtotal ?? '0.00',
     giftBoxesSubtotal: cart?.giftBoxesSubtotal ?? '0.00',
