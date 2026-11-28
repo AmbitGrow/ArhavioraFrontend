@@ -23,3 +23,8 @@ dist-ssr
 *.sw?
 
 
+
+# Local environment (keep .env.example tracked)
+.env
+.env.*
+!.env.example
