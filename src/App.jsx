@@ -18,6 +18,8 @@ import { Wishlist } from './pages/Wishlist/Wishlist';
 import { Account } from './pages/Account/Account';
 import { Orders } from './pages/Orders/Orders';
 import { GiftBoxes } from './pages/GiftBoxes/GiftBoxes';
+import { Contact } from './pages/Contact/Contact';
+import { ContentPage } from './pages/Content/ContentPage';
 import { useWishlist } from './hooks/useWishlist';
 
 function AppLayout() {
@@ -190,6 +192,11 @@ function AppLayout() {
             path="/gift-boxes/:templateId"
             element={<GiftBoxes cart={cart} cartLoading={cartLoading} onCartChanged={reloadCart} onToast={showToast} />}
           />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/about" element={<ContentPage key="about" page="about" />} />
+          <Route path="/shipping" element={<ContentPage key="shipping" page="shipping" />} />
+          <Route path="/privacy" element={<ContentPage key="privacy" page="privacy" />} />
+          <Route path="/terms" element={<ContentPage key="terms" page="terms" />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/account" element={<Account />} />
           <Route path="/orders" element={<Orders />} />
