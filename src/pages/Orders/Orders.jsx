@@ -115,7 +115,12 @@ const OrderDetail = ({ id }) => {
               <div className="checkout-item-content">
                 <p className="checkout-item-title">{item.productNameSnapshot}</p>
                 {item.personalizationTextSnapshot && (
-                  <p className="checkout-item-meta">Personalization : <span>{item.personalizationTextSnapshot}</span></p>
+                  <p className="checkout-item-meta">
+                    Personalization : <span>{item.personalizationTextSnapshot}</span>
+                    {Number(item.personalizationChargeSnapshot) > 0 && (
+                      <> (+{formatMoney(item.personalizationChargeSnapshot)} each)</>
+                    )}
+                  </p>
                 )}
               </div>
               <div className="checkout-item-qty-price">

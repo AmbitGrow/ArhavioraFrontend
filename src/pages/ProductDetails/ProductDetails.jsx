@@ -85,8 +85,14 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
 
   const isWishlisted = wishlist.includes(product.id);
   const { maxCharacters, baseCharge, perCharacter } = product.personalization;
+  // The backend accepts a baby name only for personalizable products with a
+  // configured maximum; it normalizes with NFC + trim and counts code points.
+  const personalizationEnabled = product.isPersonalizable && maxCharacters != null;
+  const babyName = personalizationEnabled ? personalizationText.normalize('NFC').trim() : '';
+  const babyNameLength = [...babyName].length;
+  const babyNameTooLong = personalizationEnabled && babyNameLength > maxCharacters;
   const discount = variant ? discountPercent(variant.price, variant.compareAtPrice) : 0;
-  const canAdd = Boolean(variant);
+  const canAdd = Boolean(variant) && !babyNameTooLong;
 
   const addCurrentSelection = async () => {
     if (!variant) return false;
@@ -98,7 +104,7 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
       imageUrl: galleryImages[0]?.url || PLACEHOLDER_IMAGE,
       price: variant.price,
       quantity,
-      personalizationText: product.isPersonalizable ? personalizationText.trim() : '',
+      personalizationText: babyName,
       category: product.category?.name || '',
       variantLabel: product.variants.length > 1 ? variantLabel(variant) : '',
     });
@@ -193,28 +199,40 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
             <p className="pd-description" role="status">This product is currently unavailable.</p>
           )}
 
-          {product.isPersonalizable && (
+          {personalizationEnabled && (
             <div className="pd-personalization" style={{ margin: '12px 0' }}>
               <label htmlFor="pd-personalization-text" style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>
-                Personalization text (optional)
+                Baby's name (optional)
               </label>
               <input
                 id="pd-personalization-text"
                 type="text"
                 value={personalizationText}
                 onChange={(e) => setPersonalizationText(e.target.value)}
-                maxLength={maxCharacters || undefined}
-                placeholder="e.g. Baby's name"
-                style={{ width: '100%', height: 44, padding: '0 12px', borderRadius: 8, border: '1px solid #ddd' }}
+                placeholder="e.g. Vivaan"
+                aria-invalid={babyNameTooLong}
+                aria-describedby="pd-personalization-help"
+                style={{
+                  width: '100%',
+                  height: 44,
+                  padding: '0 12px',
+                  borderRadius: 8,
+                  border: `1px solid ${babyNameTooLong ? '#9A3644' : '#ddd'}`,
+                }}
               />
-              <small style={{ color: '#7A7770' }}>
-                {maxCharacters ? `Up to ${maxCharacters} characters. ` : ''}
+              <small id="pd-personalization-help" role={babyNameTooLong ? 'alert' : undefined} style={{ color: babyNameTooLong ? '#9A3644' : '#7A7770' }}>
+                {babyNameTooLong
+                  ? `Please use at most ${maxCharacters} characters (currently ${babyNameLength}). `
+                  : `${babyNameLength}/${maxCharacters} characters. `}
                 {baseCharge > 0 || perCharacter > 0
                   ? `Personalization charge: ${formatPrice(baseCharge)} + ${formatPrice(perCharacter)} per character. `
                   : ''}
-                The final price is confirmed in your cart.
+                Leave blank for no personalization. The final price is confirmed in your cart.
               </small>
             </div>
+          )}
+          {product.isPersonalizable && !personalizationEnabled && (
+            <p className="pd-description" role="status">Personalization is not available for this product right now.</p>
           )}
 
           <div className="pd-action-controls">

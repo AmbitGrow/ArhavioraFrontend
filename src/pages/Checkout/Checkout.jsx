@@ -62,7 +62,10 @@ const addressOptionLabel = (a) =>
 
 // Backend-authoritative summary for the real cart and the chosen shipping
 // address, plus the "Place order" action (POST /checkout via onPlaceOrder).
-const SummaryStep = ({ cartId, address, addresses, placement, onPlaceOrder, onChangeAddress }) => {
+const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, onPlaceOrder, onChangeAddress }) => {
+  // The summary lines do not carry the baby name; it comes from the backend
+  // cart line with the same id.
+  const personalizationById = Object.fromEntries(cartItems.map((i) => [i.id, i.personalization]));
   const [billingChoice, setBillingChoice] = useState(null);
   const [notes, setNotes] = useState('');
   const state = useAsync(
@@ -155,6 +158,9 @@ const SummaryStep = ({ cartId, address, addresses, placement, onPlaceOrder, onCh
             <li key={item.id} className={`checkout-item-row ${index < summary.items.length - 1 ? 'has-divider' : ''}`}>
               <div className="checkout-item-content">
                 <p className="checkout-item-title">{item.productNameSnapshot}</p>
+                {personalizationById[item.id] && (
+                  <p className="checkout-item-meta">Personalization : <span>{personalizationById[item.id]}</span></p>
+                )}
                 {!item.available && (
                   <p className="checkout-item-meta" role="alert">
                     {UNAVAILABLE_TEXT[item.reason] || 'Unavailable'}
@@ -338,6 +344,7 @@ export const Checkout = ({
     body = (
       <SummaryStep
         cartId={cart.id}
+        cartItems={cart.items}
         address={selectedAddress}
         addresses={addresses}
         placement={placement}
