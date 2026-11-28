@@ -3,19 +3,10 @@ import { Link } from 'react-router-dom';
 import { StarIcon, HeartIcon, GiftIcon, TruckIcon, ShieldCheckIcon } from '../Icons/Icons';
 import './Personalizer.css';
 
-const colorSwatches = [
-  { name: 'Light Blue', hex: '#BCD8EC' },
-  { name: 'Rose Coral', hex: '#E28891' },
-  { name: 'Sage Green', hex: '#C3C09B' },
-  { name: 'Ocean Blue', hex: '#7DB4D4' },
-  { name: 'Blush Pink', hex: '#ECBCC0' }
-];
-
-const fonts = [
-  { name: 'Playfair', family: "'Playfair Display', serif" },
-  { name: 'Cursive', family: "'Great Vibes', cursive" },
-  { name: 'Outfit', family: "'Outfit', sans-serif" }
-];
+// MVP personalization is the baby's name only (no font or thread-colour
+// choice), entered on each personalizable product page. This section is an
+// illustrative name preview, rendered in the previous default style.
+const PREVIEW_STYLE = { fontFamily: "'Playfair Display', serif", color: '#E28891' };
 
 export const Personalizer = ({
   showGiftMessage = false,
@@ -23,8 +14,6 @@ export const Personalizer = ({
   className = ''
 }) => {
   const [customName, setCustomName] = useState('Vivaan');
-  const [selectedColor, setSelectedColor] = useState(colorSwatches[1].hex);
-  const [selectedFont, setSelectedFont] = useState(fonts[0]);
   const [giftMessage, setGiftMessage] = useState('');
 
   return (
@@ -43,8 +32,8 @@ export const Personalizer = ({
               <GiftIcon size={20} color="#D44D60" />
             </div>
             <div className="pers-head-text-group">
-              <span className="pers-form-title">Personalized Your Product</span>
-              <p className="pers-form-sub">Fill in the details and see the magic in real time</p>
+              <span className="pers-form-title">Preview Your Baby's Name</span>
+              <p className="pers-form-sub">Type a name to see an illustrative preview</p>
             </div>
           </div>
 
@@ -59,40 +48,6 @@ export const Personalizer = ({
                 placeholder="Vivaan"
                 maxLength={14}
               />
-            </div>
-          </div>
-
-          <div className="pers-form-group">
-            <label className="pers-label">Choose Font</label>
-            <div className="pers-fonts">
-              {fonts.map((f, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`pers-font-btn ${selectedFont.name === f.name ? 'active' : ''}`}
-                  onClick={() => setSelectedFont(f)}
-                >
-                  <span className="pers-font-aa" style={{ fontFamily: f.family }}>Aa</span>
-                  <span className="pers-font-name">{f.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pers-form-group">
-            <label className="pers-label">Thread Color</label>
-            <div className="pers-colors">
-              {colorSwatches.map((c) => (
-                <button
-                  key={c.hex}
-                  type="button"
-                  className={`pers-color-dot ${selectedColor === c.hex ? 'active' : ''}`}
-                  style={{ backgroundColor: c.hex }}
-                  onClick={() => setSelectedColor(c.hex)}
-                  aria-label={c.name}
-                  title={c.name}
-                />
-              ))}
             </div>
           </div>
 
@@ -113,7 +68,7 @@ export const Personalizer = ({
             <span className="pers-hint-icon-circle">
               <HeartIcon size={14} color="#2D2A26" />
             </span>
-            <span>Fill in the details and see the magic in real time</span>
+            <span>Add your baby's name on any personalized product page</span>
           </div>
         </div>
 
@@ -136,10 +91,7 @@ export const Personalizer = ({
             />
             <div
               className="pers-text-overlay"
-              style={{
-                fontFamily: selectedFont.family,
-                color: selectedColor
-              }}
+              style={PREVIEW_STYLE}
             >
               {customName || 'Vivaan'}
             </div>
@@ -169,7 +121,7 @@ export const Personalizer = ({
             <div className="pers-benefit-divider"></div>
             <div className="pers-benefit">
               <div className="pers-ben-icon"><TruckIcon size={20} color="#D44D60" /></div>
-              <div><div className="pers-ben-title">Ship in 3–5 days</div><div className="pers-ben-sub">Delivered with Care</div></div>
+              <div><div className="pers-ben-title">Free Shipping on All Orders</div><div className="pers-ben-sub">Standard delivery 5–7 business days · Personalized 7–10 business days</div></div>
             </div>
             <div className="pers-benefit-divider"></div>
             <div className="pers-benefit">
