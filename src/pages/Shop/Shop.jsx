@@ -5,6 +5,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { listCategories, listProducts } from '../../services/api/catalogue';
 import { adaptCategory, adaptProductList, formatPrice } from '../../features/catalogue/adapters';
 import './Shop.css';
+import { useSeo } from '../../hooks/useSeo';
 
 // Sort options map onto the backend's supported sortBy / sortOrder values.
 const SORT_OPTIONS = [
@@ -106,6 +107,11 @@ export const Shop = ({ onToggleWishlist, wishlist = [] }) => {
     setSelectedCategoryId(match ? match.id : null);
     setCurrentPage(1);
   }, [categoryQuery, categories]);
+  const seoCategory = categories.find((c) => c.slug === categoryQuery);
+  useSeo({
+    title: seoCategory ? seoCategory.name : 'Shop',
+    description: seoCategory ? `Browse ${seoCategory.name} from Arhaviora.` : 'Browse personalized baby essentials and gifts from Arhaviora.',
+  });
 
   useEffect(() => {
     const handleResize = () => setPageSize(window.innerWidth <= 768 ? 6 : 9);

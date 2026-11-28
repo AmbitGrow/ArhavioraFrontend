@@ -5,6 +5,7 @@ import { useAuth } from '../../features/auth/AuthContext';
 import { useAsync } from '../../hooks/useAsync';
 import { listWishlist } from '../../services/api/wishlist';
 import { formatPrice } from '../../features/catalogue/adapters';
+import { useSeo } from '../../hooks/useSeo';
 
 // Backend list item: { id, productId, isAvailable, product: { name, slug, price } | null }
 const WishlistList = () => {
@@ -57,6 +58,7 @@ const WishlistList = () => {
 };
 
 export const Wishlist = () => {
+  useSeo({ title: 'Wishlist', noindex: true });
   const { status, isCustomer } = useAuth();
 
   let body;

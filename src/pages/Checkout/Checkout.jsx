@@ -12,6 +12,7 @@ import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import './Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 const CheckoutStepper = ({ steps, activeStep = 1 }) => (
   <nav className="checkout-stepper" aria-label="Checkout progress">
@@ -301,6 +302,7 @@ export const Checkout = ({
   onRetryPendingAttempt,
   onFinish,
 }) => {
+  useSeo({ title: 'Checkout', noindex: true });
   // A cart with only gift boxes is not empty.
   const cartIsEmpty = !cart || (cart.items.length === 0 && (cart.giftBoxes || []).length === 0);
   let body;

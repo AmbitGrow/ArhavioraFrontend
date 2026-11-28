@@ -7,8 +7,10 @@ import { listProducts } from '../../services/api/catalogue';
 import { adaptProductList, formatPrice } from '../../features/catalogue/adapters';
 import { heroSlides, collections, promiseItems, faqItems } from '../../data/homeData';
 import './Home.css';
+import { useSeo } from '../../hooks/useSeo';
 
 export const Home = ({ onToggleWishlist = () => { }, wishlist = [] }) => {
+  useSeo({});
   const [activeFaq, setActiveFaq] = useState(-1);
   const { hash } = useLocation();
 

@@ -2,11 +2,17 @@ import React from 'react';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { PAGES } from '../../content/pages';
 import '../Checkout/Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 // Renders an approved content page, or a clear "being finalised" state when the
 // client-supplied copy is not available yet.
 export const ContentPage = ({ page }) => {
   const content = PAGES[page];
+  useSeo({
+    title: content?.title,
+    description: content?.sections?.[0]?.body?.join(' '),
+    noindex: !content || Boolean(content.pending), // placeholder pages are not indexed
+  });
 
   if (!content || content.pending) {
     return (

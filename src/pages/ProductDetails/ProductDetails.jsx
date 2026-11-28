@@ -13,6 +13,7 @@ import {
 } from '../../features/catalogue/adapters';
 import './ProductDetails.css';
 import '../Shop/Shop.css';
+import { useSeo } from '../../hooks/useSeo';
 
 const StatusBlock = ({ role, children }) => (
   <div className="pd-page">
@@ -29,6 +30,13 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
     () => (productState.data?.product ? adaptProductDetail(productState.data.product) : null),
     [productState.data]
   );
+  // Product SEO from the catalogue: admin-set meta fields, else name and description.
+  const seoProduct = productState.data?.product;
+  useSeo({
+    title: seoProduct?.metaTitle || seoProduct?.name || 'Product',
+    description: seoProduct?.metaDescription || seoProduct?.description,
+    noindex: Boolean(productState.error),
+  });
 
   const [variantId, setVariantId] = useState(null);
   const [quantity, setQuantity] = useState(1);

@@ -10,6 +10,7 @@ import { toApiError } from '../../services/api/errors';
 import { formatMoney } from '../../utils/currency';
 import { SnapshotGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import '../Checkout/Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 // Mirrors the backend order-status matrix: only these can move to CANCELLED.
 const CANCELLABLE_STATUSES = new Set(['PENDING_PAYMENT', 'PAID']);
@@ -300,6 +301,7 @@ const OrderDetail = ({ id }) => {
 };
 
 export const Orders = () => {
+  useSeo({ title: 'Your orders', noindex: true });
   const { status } = useAuth();
   const { id } = useParams();
   const from = id ? `/orders/${id}` : '/orders';

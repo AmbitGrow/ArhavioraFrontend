@@ -9,6 +9,7 @@ import { AdminCustomers } from './AdminCustomers';
 import { AdminProducts } from './AdminProducts';
 import { AdminCategories } from './AdminCategories';
 import './Admin.css';
+import { useSeo } from '../../hooks/useSeo';
 
 // /admin/*. The role check here only hides the UI; every admin endpoint is
 // authorized on the server (ADMIN / SUPER_ADMIN), which is the real boundary.
@@ -21,6 +22,7 @@ const SECTIONS = [
 ];
 
 export const AdminPortal = () => {
+  useSeo({ title: 'Admin', noindex: true });
   const { status, user } = useAuth();
 
   if (status === 'loading') {

@@ -6,6 +6,7 @@ import { formatMoney, formatCartTitle, flatTitle } from '../../utils/currency';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import './Cart.css';
+import { useSeo } from '../../hooks/useSeo';
 
 export const Cart = ({
   authStatus,
@@ -19,6 +20,7 @@ export const Cart = ({
   onRemoveGiftBox,
   onProceedToCheckout,
 }) => {
+  useSeo({ title: 'Cart', noindex: true });
   const navigate = useNavigate();
   const handleProceedToCheckout = () => {
     if (onProceedToCheckout) {

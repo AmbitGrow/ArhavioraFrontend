@@ -16,6 +16,7 @@ import { toApiError } from '../../services/api/errors';
 import { acceptsBabyName, babyNameLength, normalizeBabyName, variantText } from '../../features/giftbox/giftBoxUtils';
 import { formatMoney } from '../../utils/currency';
 import '../Checkout/Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 const note = { marginTop: 8, fontSize: 13, color: '#7A7770' };
 const errorNote = { ...note, color: '#9A3644' };
@@ -24,6 +25,10 @@ const errorNote = { ...note, color: '#9A3644' };
 
 const TemplateList = () => {
   const state = useAsync(() => listGiftBoxTemplates(), []);
+  useSeo({
+    title: 'Gift Boxes',
+    description: 'Build a gift box from Arhaviora: choose at least one product and add an optional baby name where offered.',
+  });
 
   if (state.loading) return <StatusPanel>Loading gift boxes…</StatusPanel>;
   if (state.error) {
@@ -228,6 +233,11 @@ const Builder = ({ templateId, boxId, cart, cartLoading, onCartChanged, onToast 
   // Always a fresh read: availability and prices are live.
   const state = useAsync(() => getGiftBoxTemplate(templateId), [templateId]);
   const template = state.data?.template || null;
+  useSeo({
+    title: template ? `${template.name} Gift Box` : 'Gift Box',
+    description: template ? `Build the ${template.name} gift box: choose at least one product and add an optional baby name where offered.` : undefined,
+    noindex: Boolean(boxId) || Boolean(state.error), // editing a cart box is private
+  });
   const box = boxId ? (cart?.giftBoxes || []).find((b) => b.id === boxId) || null : null;
 
   const [selection, setSelection] = useState(null);

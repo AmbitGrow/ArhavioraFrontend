@@ -5,6 +5,7 @@ import { toApiError } from '../../services/api/errors';
 import { E164 } from '../../services/api/addresses';
 import { whatsappUrl } from '../../content/contact';
 import '../Checkout/Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 const LIMITS = { name: 100, subject: 150, message: 2000 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,6 +26,7 @@ const validate = (form) => {
 };
 
 export const Contact = () => {
+  useSeo({ title: 'Contact us', description: 'Send a message to Arhaviora.' });
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ state: 'idle', message: '' }); // idle | sending | sent | error
