@@ -1,12 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { PaymentPanel } from '../../components/PaymentPanel/PaymentPanel';
 import { useAuth } from '../../features/auth/AuthContext';
 import { useAsync } from '../../hooks/useAsync';
-import { getOrder, listOrders } from '../../services/api/orders';
+import { cancelOrder, getOrder, listOrders } from '../../services/api/orders';
+import { getPaymentHistory } from '../../services/api/payments';
+import { toApiError } from '../../services/api/errors';
 import { formatMoney } from '../../utils/currency';
 import '../Checkout/Checkout.css';
+
+// Mirrors the backend order-status matrix: only these can move to CANCELLED.
+const CANCELLABLE_STATUSES = new Set(['PENDING_PAYMENT', 'PAID']);
+
+const note = { marginTop: 12, fontSize: 13 };
 
 const statusLabel = (status) =>
   status === 'PENDING_PAYMENT'
@@ -76,9 +83,97 @@ const OrderList = () => {
 const addressText = (a) =>
   a ? [a.recipientName, a.addressLine1, a.addressLine2, a.city, a.state, a.postalCode].filter(Boolean).join(', ') : '';
 
+// Refund state is owned by Payment records (GET /payments/:orderId), never
+// inferred from the order being cancelled. Shows nothing unless a payment was
+// actually received for this order.
+const RefundStatus = ({ orderId }) => {
+  const state = useAsync(() => getPaymentHistory(orderId), [orderId]);
+  const payments = state.data?.payments || [];
+  const refunded = payments.find((p) => p.status === 'REFUNDED');
+  const partial = payments.find((p) => p.status === 'PARTIALLY_REFUNDED');
+  const received = payments.find((p) => p.status === 'SUCCEEDED');
+
+  let text = '';
+  if (refunded) text = `Refund recorded: ${formatMoney(refunded.amount)} has been refunded.`;
+  else if (partial) text = `Partially refunded payment of ${formatMoney(partial.amount)}.`;
+  else if (received) text = `Payment of ${formatMoney(received.amount)} received. A refund has not been recorded for this order yet.`;
+  if (!text) return null;
+
+  return <p className="checkout-delivery-line" role="status">{text}</p>;
+};
+
+const CANCEL_COPY = {
+  PENDING_PAYMENT:
+    "This order hasn't been paid. If you have just completed a payment for it, please wait for the payment to be confirmed before cancelling.",
+  PAID: 'This order has been paid. After cancelling, its refund status will appear on this page once our payment system records it.',
+};
+
+// Cancel action for an eligible order: confirm, submit once, report the
+// backend's answer. The parent re-reads the authoritative order afterwards.
+const CancelOrderControl = ({ order, onCancelled, onRejected }) => {
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+
+  const submit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      const { order: cancelled } = await cancelOrder(order.id);
+      onCancelled(cancelled);
+    } catch (e) {
+      const error = toApiError(e);
+      let message;
+      if (error.isNetworkError) {
+        message = "We couldn't confirm whether your order was cancelled. Its current status is shown above.";
+      } else if (error.status === 409) {
+        message = 'This order can no longer be cancelled. Its current status is shown above.';
+      } else if (error.status === 404) {
+        message = "We couldn't find this order.";
+      } else {
+        message = error.message;
+      }
+      onRejected(message);
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+      setConfirming(false);
+    }
+  };
+
+  if (!confirming) {
+    return (
+      <button type="button" className="status-panel-cta is-outline" onClick={() => setConfirming(true)}>
+        Cancel order
+      </button>
+    );
+  }
+
+  return (
+    <div role="alertdialog" aria-labelledby="cancel-order-title" aria-describedby="cancel-order-desc" style={{ width: '100%' }}>
+      <p id="cancel-order-title" className="checkout-card-label">Cancel order {order.orderNumber}?</p>
+      <p id="cancel-order-desc" className="checkout-item-meta" style={note}>
+        {CANCEL_COPY[order.status]} Cancelling cannot be undone.
+      </p>
+      <div className="status-panel-actions" style={{ marginTop: 12 }}>
+        <button type="button" className="status-panel-cta" disabled={submitting} onClick={submit}>
+          {submitting ? 'Cancelling…' : 'Yes, cancel order'}
+        </button>
+        <button type="button" className="status-panel-cta is-outline" disabled={submitting} onClick={() => setConfirming(false)}>
+          Keep order
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const OrderDetail = ({ id }) => {
   const state = useAsync(() => getOrder(id), [id]);
   const [paid, setPaid] = useState(false);
+  // Order returned by a successful cancellation (same projection as getOrder).
+  const [latest, setLatest] = useState(null);
+  const [cancelResult, setCancelResult] = useState(null); // { ok, message }
 
   if (state.loading) return <StatusPanel>Loading your order…</StatusPanel>;
   if (state.error) {
@@ -93,8 +188,23 @@ const OrderDetail = ({ id }) => {
       </StatusPanel>
     );
   }
-  const order = state.data.order;
+  const order = latest ?? state.data.order;
   const pending = order.status === 'PENDING_PAYMENT' && !paid;
+  const cancellable = CANCELLABLE_STATUSES.has(order.status);
+  const showRefundStatus = order.status === 'CANCELLED' || order.status === 'REFUNDED';
+
+  const handleCancelled = (cancelled) => {
+    setPaid(false);
+    setLatest(cancelled);
+    setCancelResult({ ok: true, message: `Order ${cancelled.orderNumber} has been cancelled.` });
+  };
+  // On any failure the status may have changed (or the request may have gone
+  // through), so re-read the order from the backend.
+  const handleRejected = (message) => {
+    setLatest(null);
+    setCancelResult({ ok: false, message });
+    state.reload();
+  };
 
   return (
     <section className="checkout-summary-panel" aria-labelledby="order-heading">
@@ -105,8 +215,19 @@ const OrderDetail = ({ id }) => {
         <div className="checkout-delivery-body">
           <p className="checkout-delivery-line">Deliver to: {addressText(order.shippingAddressSnapshot)}</p>
           {order.notes && <p className="checkout-delivery-line">Notes: {order.notes}</p>}
+          {showRefundStatus && <RefundStatus orderId={order.id} />}
         </div>
       </div>
+
+      {cancelResult && (
+        <p
+          role={cancelResult.ok ? 'status' : 'alert'}
+          className="checkout-payment-unavailable"
+          style={{ ...note, color: cancelResult.ok ? '#2E7D32' : '#9A3644' }}
+        >
+          {cancelResult.message}
+        </p>
+      )}
 
       <div className="checkout-summary-card checkout-items-card">
         <ul className="checkout-item-list">
@@ -153,11 +274,22 @@ const OrderDetail = ({ id }) => {
           <span>Total</span>
           <span className="checkout-total-value">{formatMoney(order.totalAmount)}</span>
         </div>
-        {pending && <PaymentPanel order={order} onConfirmed={() => setPaid(true)} />}
+        {pending && (
+          <PaymentPanel
+            order={order}
+            onConfirmed={(confirmed) => {
+              setPaid(true);
+              if (confirmed?.id === order.id) setLatest(confirmed); // backend order, now PAID or later
+            }}
+          />
+        )}
       </div>
 
       <div className="status-panel-actions" style={{ marginTop: 24 }}>
         <Link to="/orders" className="status-panel-cta is-outline">All orders</Link>
+        {cancellable && (
+          <CancelOrderControl order={order} onCancelled={handleCancelled} onRejected={handleRejected} />
+        )}
       </div>
     </section>
   );
@@ -171,7 +303,7 @@ export const Orders = () => {
   let body;
   if (status === 'loading') body = <StatusPanel>Loading…</StatusPanel>;
   else if (status !== 'authenticated') body = <SignedOut from={from} />;
-  else body = id ? <OrderDetail id={id} /> : <OrderList />;
+  else body = id ? <OrderDetail key={id} id={id} /> : <OrderList />;
 
   return <div className="status-page">{body}</div>;
 };
