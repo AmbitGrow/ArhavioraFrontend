@@ -50,15 +50,17 @@ export const AdminPortal = () => {
       <h1 className="admin-title">Admin</h1>
       <nav className="admin-nav" aria-label="Admin sections">
         {SECTIONS.map((s) => (
-          <NavLink key={s.to} to={s.to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          // Absolute paths: with v7_relativeSplatPath, relative links inside the
+          // /admin/* splat resolve against the full URL and the catch-all loops.
+          <NavLink key={s.to} to={`/admin/${s.to}`} className={({ isActive }) => (isActive ? 'active' : undefined)}>
             {s.label}
           </NavLink>
         ))}
       </nav>
       <Routes>
-        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route index element={<Navigate to="/admin/dashboard" replace />} />
         {SECTIONS.map((s) => <Route key={s.to} path={s.to} element={s.element} />)}
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Routes>
     </div>
   );

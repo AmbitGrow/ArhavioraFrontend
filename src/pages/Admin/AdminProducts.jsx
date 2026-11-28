@@ -19,7 +19,7 @@ import { Loading, Message, Pager, errorText } from './adminShared';
 // so products are found through the public catalogue (active, purchasable only).
 
 const MISSING_CONTRACTS = [
-  'an admin product list including inactive products, and an admin product read (compare-at price, meta fields)',
+  'an admin product list including inactive products; the public product read omits the product-level compare-at price',
   'product images (upload exists at /media/upload, but nothing attaches an image to a product)',
   'inventory / stock adjustment',
   'product and category activate / deactivate',
@@ -68,8 +68,9 @@ const toBody = (form, initial, { clearCompareAt }) => {
     body.personalizationBaseCharge = '0';
     body.personalizationPricePerCharacter = '0';
   }
-  if (form.metaTitle.trim()) put('metaTitle', form.metaTitle.trim());
-  if (form.metaDescription.trim()) put('metaDescription', form.metaDescription.trim());
+  // Meta fields are pre-filled from the product read, so clearing one sends null.
+  put('metaTitle', form.metaTitle.trim() || null);
+  put('metaDescription', form.metaDescription.trim() || null);
   return body;
 };
 
@@ -146,8 +147,8 @@ const ProductForm = ({ initial, categories, onSaved, submitLabel }) => {
         </>
       )}
 
-      <label>Meta title{initial ? ' — blank keeps current' : ''}<input value={form.metaTitle} onChange={set('metaTitle')} /></label>
-      <label>Meta description{initial ? ' — blank keeps current' : ''}<input value={form.metaDescription} onChange={set('metaDescription')} /></label>
+      <label>Meta title (optional)<input value={form.metaTitle} onChange={set('metaTitle')} /></label>
+      <label>Meta description (optional)<input value={form.metaDescription} onChange={set('metaDescription')} /></label>
 
       <div className="admin-span">
         {problems[0] && <p className="admin-msg is-error">{problems[0]}</p>}
@@ -194,7 +195,7 @@ const VariantRow = ({ variant, onChanged, onDeactivated }) => {
       setMessage({ ok: false, text: 'Nothing has changed.' });
       return;
     }
-    run(() => updateVariant(variant.id, body), 'Variant saved.', onChanged);
+    run(() => updateVariant(variant.id, body), 'Variant saved.', () => onChanged(`Variant ${body.sku || variant.sku} saved.`));
   };
 
   return (
@@ -271,6 +272,8 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
   // Deactivated variants leave the public detail; keep them here so they can be reactivated this session.
   const [deactivated, setDeactivated] = useState([]);
   const [message, setMessage] = useState(null);
+  // Held here: saving reloads the product, which remounts the form.
+  const [saveMessage, setSaveMessage] = useState(null);
 
   return (
     <Loading state={state} label="Loading product…">
@@ -282,8 +285,10 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
           name: product.name,
           description: product.description || '',
           categoryId: product.categoryId,
-          price: listed.price ?? '',
-          isFeatured: Boolean(listed.isFeatured),
+          price: product.price ?? listed.price ?? '',
+          isFeatured: Boolean(product.isFeatured),
+          metaTitle: product.metaTitle || '',
+          metaDescription: product.metaDescription || '',
           isPersonalizable: product.isPersonalizable,
           personalizationMaxCharacters: product.personalizationMaxCharacters ?? '',
           personalizationBaseCharge: String(product.personalizationBaseCharge ?? '0'),
@@ -291,18 +296,21 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
         };
         return (
           <div>
+            <Message value={saveMessage} />
             <ProductForm
               key={JSON.stringify(initial)} // reset only when the backend values change
               initial={initial}
               categories={categories}
               submitLabel="Save product"
               onSaved={(p) => {
+                setSaveMessage({ ok: true, text: `Product saved.` });
                 onSaved();
                 if (p.slug && p.slug !== slug) setSlug(p.slug);
                 else state.reload();
               }}
             />
             <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Variants (active)</h3>
+            <Message value={message} />
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead><tr><th>SKU</th><th>Attributes</th><th>Price</th><th>Compare-at</th><th /></tr></thead>
@@ -311,9 +319,13 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
                     <VariantRow
                       key={`${v.id}:${v.effectiveSellingPrice}:${v.sku}`}
                       variant={v}
-                      onChanged={state.reload}
+                      onChanged={(text) => {
+                        setMessage({ ok: true, text });
+                        state.reload();
+                      }}
                       onDeactivated={(dv) => {
                         setDeactivated((list) => [...list.filter((x) => x.id !== dv.id), { ...v, ...dv }]);
+                        setMessage({ ok: true, text: `Variant ${v.sku} deactivated.` });
                         state.reload();
                       }}
                     />
@@ -324,7 +336,6 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
             {deactivated.length > 0 && (
               <>
                 <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Deactivated this session</h3>
-                <Message value={message} />
                 {deactivated.map((v) => (
                   <div key={v.id} className="admin-actions">
                     <span>{v.sku}</span>

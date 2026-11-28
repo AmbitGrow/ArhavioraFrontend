@@ -299,6 +299,12 @@
   flex-direction: column;
   padding: 20px 24px;
   box-sizing: border-box;
+  /* The header is sticky, so the menu cannot scroll with the page: keep it within
+     the viewport (below the ~110px header) and let it scroll on its own. */
+  max-height: calc(100vh - 110px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .mobile-nav-links {
