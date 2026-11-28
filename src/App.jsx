@@ -20,6 +20,7 @@ import { Orders } from './pages/Orders/Orders';
 import { GiftBoxes } from './pages/GiftBoxes/GiftBoxes';
 import { Contact } from './pages/Contact/Contact';
 import { ContentPage } from './pages/Content/ContentPage';
+import { AdminPortal } from './pages/Admin/AdminPortal';
 import { useWishlist } from './hooks/useWishlist';
 
 function AppLayout() {
@@ -197,6 +198,7 @@ function AppLayout() {
           <Route path="/shipping" element={<ContentPage key="shipping" page="shipping" />} />
           <Route path="/privacy" element={<ContentPage key="privacy" page="privacy" />} />
           <Route path="/terms" element={<ContentPage key="terms" page="terms" />} />
+          <Route path="/admin/*" element={<AdminPortal />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/account" element={<Account />} />
           <Route path="/orders" element={<Orders />} />

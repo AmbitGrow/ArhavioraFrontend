@@ -1,0 +1,67 @@
+import { api } from './client';
+
+// Admin endpoints (backend develop). Every route below is server-authorized for
+// ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
+// Only routes that exist are wrapped here: there is no admin order-detail,
+// inventory, product-image or product/category active-state HTTP route.
+
+const clean = (params = {}) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+
+// ── Basic analytics (ADASH) ────────────────────────────────────────────────
+// -> { totalRevenue, totalOrders, totalCustomers, ordersByStatus: { STATUS: n } }
+export const getDashboardSummary = () => api.get('/admin/dashboard/summary');
+// { startDate, endDate (YYYY-MM-DD, <= 366 days), granularity: day|week|month }
+// -> { granularity, range, points: [{ period, revenue, orderCount }] }
+export const getSalesTrend = (params) => api.get('/admin/dashboard/sales-trend', { params: clean(params) });
+// { startDate, endDate, metric: quantity|revenue, limit <= 50 }
+// -> { range, metric, products: [{ productId, productName, quantitySold, revenue }] }
+export const getTopProducts = (params) => api.get('/admin/dashboard/top-products', { params: clean(params) });
+// { threshold?, page, limit } -> { items: [{ productVariantId, productId, sku, stockQuantity }], threshold, pagination }
+export const getLowStock = (params) => api.get('/admin/dashboard/low-stock', { params: clean(params) });
+// -> { orders, pagination } (same shape as the admin order list)
+export const getRecentOrders = (params) => api.get('/admin/dashboard/recent-orders', { params: clean(params) });
+
+// ── Orders (ORDER-007) ─────────────────────────────────────────────────────
+// { page, limit, status?, dateFrom?, dateTo?, customerId? }
+// -> { orders: [{ id, orderNumber, status, totalAmount, currency, createdAt,
+//      customer: { id, email, firstName, lastName } }], pagination }
+export const listAdminOrders = (params) => api.get('/admin/orders', { params: clean(params) });
+// Each mutation -> { order } with trackingNumber, trackingCarrier, shippedAt, deliveredAt, updatedAt.
+// PAID -> PROCESSING is the only move the status endpoint accepts.
+export const markOrderProcessing = (id, note) =>
+  api.patch(`/admin/orders/${id}/status`, { status: 'PROCESSING', ...(note ? { note } : {}) });
+// PROCESSING -> SHIPPED with manual tracking (both 1-100 chars).
+export const shipOrder = (id, { trackingNumber, trackingCarrier }) =>
+  api.post(`/admin/orders/${id}/tracking`, { trackingNumber, trackingCarrier });
+// SHIPPED -> DELIVERED.
+export const deliverOrder = (id) => api.post(`/admin/orders/${id}/deliver`);
+// PENDING_PAYMENT / PAID -> CANCELLED (stock released). Does not start a refund.
+export const cancelAdminOrder = (id, reason) =>
+  api.post(`/admin/orders/${id}/cancel`, reason ? { reason } : undefined);
+// -> { payments: [{ id, provider, providerPaymentId, amount, currency, status, failureReason, createdAt, updatedAt }] }
+export const getOrderPayments = (orderId) => api.get(`/payments/${orderId}`);
+
+// ── Customers (CUST) ───────────────────────────────────────────────────────
+// { page, limit, search?, status?: ACTIVE|INACTIVE, sortBy?, sortOrder? }
+// -> { customers: [{ id, email, firstName, lastName, phone, status, createdAt }], pagination }
+export const listCustomers = (params) => api.get('/customers', { params: clean(params) });
+export const getCustomer = (id) => api.get(`/customers/${id}`); // -> { customer }
+export const suspendCustomer = (id) => api.patch(`/customers/${id}/suspend`); // -> { customer }
+export const reactivateCustomer = (id) => api.patch(`/customers/${id}/reactivate`); // -> { customer }
+
+// ── Catalogue (PROD / CAT) ─────────────────────────────────────────────────
+// Product create/update body: { sku, name, description, categoryId, price,
+// compareAtPrice?, isFeatured?, isPersonalizable?, personalizationMaxCharacters?,
+// personalizationBaseCharge?, personalizationPricePerCharacter?, metaTitle?,
+// metaDescription? } (update is partial). -> { product }
+export const createProduct = (body) => api.post('/products', body);
+export const updateProduct = (id, body) => api.patch(`/products/${id}`, body);
+// Variant: { sku, attributes: { name: value }, priceOverride?, compareAtPriceOverride? } -> { variant }
+export const createVariant = (productId, body) => api.post(`/products/${productId}/variants`, body);
+export const updateVariant = (variantId, body) => api.patch(`/products/variants/${variantId}`, body);
+export const deactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/deactivate`);
+export const reactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/reactivate`);
+// Category: create { name, description?, parentId?, displayOrder? }; update { name?, description? }. -> { category }
+export const createCategory = (body) => api.post('/categories', body);
+export const updateCategory = (id, body) => api.patch(`/categories/${id}`, body);
