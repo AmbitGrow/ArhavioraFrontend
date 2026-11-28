@@ -4,13 +4,18 @@ import { api } from './client';
 export const getCheckoutSummary = ({ cartId, shippingAddressId }) =>
   api.get('/checkout/summary', { params: { cartId, shippingAddressId } });
 
-// PREPARED, NOT WIRED: POST /checkout (backend PR #388) is not released, and
-// CHK-007 / CHK-008 are pending. Nothing in the UI calls this yet. Resolves
-// { order } on 201; use toPlacedOrder() on the result.
-export const createOrder = ({ cartId, shippingAddressId, billingAddressId, notes }) =>
-  api.post('/checkout', {
-    cartId,
-    shippingAddressId,
-    billingAddressId,
-    ...(notes ? { notes } : {}),
-  });
+// POST /checkout. The caller must supply one idempotencyKey per logical attempt
+// and reuse it unchanged on retries (see features/checkout/orderFlow.js).
+// Resolves { order } on 201; the real order id is order.id.
+export const createOrder = ({ cartId, shippingAddressId, billingAddressId, idempotencyKey, notes }) =>
+  api.post(
+    '/checkout',
+    {
+      cartId,
+      shippingAddressId,
+      billingAddressId,
+      idempotencyKey,
+      ...(notes ? { notes } : {}),
+    },
+    { timeout: 30000 }
+  );

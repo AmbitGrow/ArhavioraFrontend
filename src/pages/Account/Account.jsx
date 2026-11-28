@@ -38,6 +38,7 @@ export const Account = () => {
       <StatusPanel
         title={name || 'Your account'}
         actions={[
+          { label: 'Orders', to: '/orders', outline: true },
           { label: 'Wishlist', to: '/wishlist', outline: true },
           { label: 'Sign out', onClick: handleLogout },
         ]}

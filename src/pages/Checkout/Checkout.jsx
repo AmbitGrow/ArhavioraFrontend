@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { AddressManager } from '../../components/AddressManager/AddressManager';
 import { useAsync } from '../../hooks/useAsync';
 import { getCheckoutSummary } from '../../services/api/checkout';
+import { PaymentPanel } from '../../components/PaymentPanel/PaymentPanel';
+import { describeCheckoutError, resolveBillingAddressId } from '../../features/checkout/orderFlow';
+import { Input } from '../../components/Input/Input';
 import { formatMoney } from '../../utils/currency';
 import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
 import './Checkout.css';
@@ -53,8 +57,14 @@ const UNAVAILABLE_TEXT = {
 
 const hasAmount = (value) => Number(value) > 0;
 
-// Backend-authoritative summary for the real cart and the chosen shipping address.
-const SummaryStep = ({ cartId, address, onChangeAddress }) => {
+const addressOptionLabel = (a) =>
+  [a.label || a.fullName, [a.line1, a.city].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
+
+// Backend-authoritative summary for the real cart and the chosen shipping
+// address, plus the "Place order" action (POST /checkout via onPlaceOrder).
+const SummaryStep = ({ cartId, address, addresses, placement, onPlaceOrder, onChangeAddress }) => {
+  const [billingChoice, setBillingChoice] = useState(null);
+  const [notes, setNotes] = useState('');
   const state = useAsync(
     () => getCheckoutSummary({ cartId, shippingAddressId: address.id }),
     [cartId, address.id]
@@ -77,9 +87,23 @@ const SummaryStep = ({ cartId, address, onChangeAddress }) => {
   }
 
   const summary = state.data;
+  const billingAddressId =
+    billingChoice && addresses.some((a) => a.id === billingChoice)
+      ? billingChoice
+      : resolveBillingAddressId(addresses, address.id);
+  const placing = placement.status === 'placing';
+  const allAvailable = summary.items.every((item) => item.available);
   const addressLine = [address.line1, address.line2, address.city, address.state, address.postalCode]
     .filter(Boolean)
     .join(', ');
+
+  const handlePlaceOrder = () =>
+    onPlaceOrder({
+      cartId,
+      shippingAddressId: address.id,
+      billingAddressId,
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    });
 
   return (
     <section className="checkout-summary-panel" aria-labelledby="checkout-summary-heading">
@@ -97,6 +121,32 @@ const SummaryStep = ({ cartId, address, onChangeAddress }) => {
           {address.phone && <p className="checkout-delivery-line">{address.phone}</p>}
           <p className="checkout-delivery-line">{addressLine}</p>
         </div>
+      </div>
+
+      <div className="checkout-summary-card">
+        <div className="input-field-group">
+          <label className="input-field-label" htmlFor="checkout-billing">Billing address</label>
+          <div className="input-field-wrapper">
+            <select
+              id="checkout-billing"
+              className="input-native-control"
+              value={billingAddressId}
+              onChange={(e) => setBillingChoice(e.target.value)}
+              disabled={placing}
+            >
+              {addresses.map((a) => (
+                <option key={a.id} value={a.id}>{addressOptionLabel(a)}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <Input
+          label="Order notes (optional)"
+          value={notes}
+          maxLength={500}
+          onChange={(e) => setNotes(e.target.value)}
+          disabled={placing}
+        />
       </div>
 
       <div className="checkout-summary-card checkout-items-card">
@@ -150,12 +200,68 @@ const SummaryStep = ({ cartId, address, onChangeAddress }) => {
           <span>Total</span>
           <span className="checkout-total-value">{formatMoney(summary.totalAmount)}</span>
         </div>
-        <button type="button" className="checkout-continue-btn" disabled>
-          PLACE ORDER
+
+        {placement.status === 'error' && (
+          <p className="checkout-payment-unavailable" role="alert" style={{ marginTop: 12, fontSize: 13, color: '#9A3644' }}>
+            {describeCheckoutError(placement.error)}
+          </p>
+        )}
+
+        <button
+          type="button"
+          className="checkout-continue-btn"
+          disabled={placing || !allAvailable}
+          onClick={handlePlaceOrder}
+        >
+          {placing ? 'PLACING ORDER…' : placement.status === 'error' ? 'TRY AGAIN' : 'PLACE ORDER'}
         </button>
-        <p className="checkout-payment-unavailable" role="status" style={{ marginTop: 12, fontSize: 13, color: '#7A7770' }}>
-          Order placement isn&apos;t available yet. Nothing has been ordered or charged.
-        </p>
+        {!allAvailable && (
+          <p className="checkout-payment-unavailable" role="status" style={{ marginTop: 12, fontSize: 13, color: '#7A7770' }}>
+            Some items are unavailable. Please update your cart to continue.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+};
+
+// Shown only after the backend has returned a real order. Payment is taken
+// with PaymentPanel and is confirmed only when the backend reports it.
+const PlacedOrder = ({ order, onFinish }) => {
+  const [paid, setPaid] = useState(false);
+  const statusLabel = paid
+    ? 'Paid'
+    : order.status === 'PENDING_PAYMENT'
+      ? 'Awaiting payment'
+      : order.status || 'Created';
+
+  return (
+    <section className="checkout-summary-panel" aria-labelledby="checkout-placed-heading">
+      <h1 id="checkout-placed-heading" className="checkout-summary-heading">
+        {order.orderNumber ? `Order ${order.orderNumber}` : 'Your order'}
+      </h1>
+
+      <div className="checkout-summary-card checkout-totals-card">
+        <div className="checkout-totals-rows">
+          <div className="checkout-totals-row">
+            <span>Order status</span>
+            <span>{statusLabel}</span>
+          </div>
+          {order.totalAmount && (
+            <div className="checkout-totals-row checkout-totals-final">
+              <span>Total</span>
+              <span className="checkout-total-value">{formatMoney(order.totalAmount)}</span>
+            </div>
+          )}
+        </div>
+        <PaymentPanel order={order} onConfirmed={() => setPaid(true)} />
+      </div>
+
+      <div className="status-panel-actions" style={{ marginTop: 24 }}>
+        <Link to="/orders" className="status-panel-cta is-outline">View my orders</Link>
+        <button type="button" className="status-panel-cta is-outline" onClick={onFinish}>
+          Continue Shopping
+        </button>
       </div>
     </section>
   );
@@ -171,10 +277,17 @@ export const Checkout = ({
   onReloadCart,
   selectedAddressId,
   selectedAddress,
+  addresses,
   onSelectAddress,
   onAddressesLoaded,
   onContinue,
   onChangeAddress,
+  placement,
+  placedOrder,
+  pendingAttempt,
+  onPlaceOrder,
+  onRetryPendingAttempt,
+  onFinish,
 }) => {
   let body;
   if (authStatus === 'loading') {
@@ -191,12 +304,28 @@ export const Checkout = ({
         Checkout needs an account.
       </StatusPanel>
     );
+  } else if (placedOrder) {
+    body = <PlacedOrder order={placedOrder} onFinish={onFinish} />;
   } else if (cartLoading && !cart) {
     body = <StatusPanel>Loading your cart…</StatusPanel>;
   } else if (cartError && !cart) {
     body = (
       <StatusPanel role="alert" title="We couldn't load your cart" actions={[{ label: 'Try again', onClick: onReloadCart }]}>
         {cartError.message}
+      </StatusPanel>
+    );
+  } else if ((!cart || cart.items.length === 0) && pendingAttempt) {
+    // A previous attempt was sent but never confirmed. Retrying reuses its key,
+    // so the backend returns the existing order instead of creating another.
+    body = (
+      <StatusPanel
+        role={placement.status === 'error' ? 'alert' : 'status'}
+        title="Confirming your previous order"
+        actions={[{ label: placement.status === 'placing' ? 'Checking…' : 'Check again', onClick: onRetryPendingAttempt }]}
+      >
+        {placement.status === 'error'
+          ? describeCheckoutError(placement.error)
+          : "We're not sure your last order went through. Check again — this will not create a duplicate."}
       </StatusPanel>
     );
   } else if (!cart || cart.items.length === 0) {
@@ -206,7 +335,16 @@ export const Checkout = ({
       </StatusPanel>
     );
   } else if (activeStep === CHECKOUT_STEP.ORDER_SUMMARY && selectedAddress) {
-    body = <SummaryStep cartId={cart.id} address={selectedAddress} onChangeAddress={onChangeAddress} />;
+    body = (
+      <SummaryStep
+        cartId={cart.id}
+        address={selectedAddress}
+        addresses={addresses}
+        placement={placement}
+        onPlaceOrder={onPlaceOrder}
+        onChangeAddress={onChangeAddress}
+      />
+    );
   } else {
     body = (
       <section className="checkout-address-panel" aria-labelledby="checkout-address-heading">

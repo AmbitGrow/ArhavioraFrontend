@@ -16,6 +16,7 @@ import { Register } from './pages/Auth/Register';
 import { NotFound } from './pages/NotFound/NotFound';
 import { Wishlist } from './pages/Wishlist/Wishlist';
 import { Account } from './pages/Account/Account';
+import { Orders } from './pages/Orders/Orders';
 import { useWishlist } from './hooks/useWishlist';
 
 function AppLayout() {
@@ -35,7 +36,7 @@ function AppLayout() {
     removeItem,
   } = useCart();
 
-  const checkout = useCheckout();
+  const checkout = useCheckout({ onOrderPlaced: reloadCart });
 
   const [notification, setNotification] = useState(null);
 
@@ -163,11 +164,20 @@ function AppLayout() {
                 onAddressesLoaded={checkout.handleAddressesLoaded}
                 onContinue={checkout.goToSummaryStep}
                 onChangeAddress={checkout.goToAddressStep}
+                addresses={checkout.addresses}
+                placement={checkout.placement}
+                placedOrder={checkout.placedOrder}
+                pendingAttempt={checkout.pendingAttempt}
+                onPlaceOrder={checkout.placeOrder}
+                onRetryPendingAttempt={checkout.retryPendingAttempt}
+                onFinish={checkout.finishOrder}
               />
             }
           />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/account" element={<Account />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:id" element={<Orders />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

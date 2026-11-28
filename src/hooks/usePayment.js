@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getOrder } from '../services/api/orders';
+import { initiatePayment, verifyCheckoutPayment } from '../services/api/payments';
+import { openRazorpayCheckout } from '../services/razorpay';
+import { toApiError } from '../services/api/errors';
+
+// Order statuses that mean the backend has recorded the payment.
+const PAID_STATUSES = new Set(['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED']);
+
+const POLL_INTERVAL_MS = 3000;
+const POLL_ATTEMPTS = 20;
+
+// While in one of these, a new pay() call is ignored.
+const BUSY = new Set(['starting', 'open', 'verifying', 'confirming']);
+
+// idle | starting | open | verifying | confirming | confirmed | pending | cancelled | failed | error
+export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
+  const [state, setState] = useState({ status: 'idle', message: '' });
+  const alive = useRef(true);
+  const statusRef = useRef('idle');
+  // The backend payment attempt opened for this order: { paymentId, clientToken }.
+  // Reused when the customer closes the window and tries again, so a dismissal
+  // does not create another payment attempt. Dropped after a failure.
+  const attemptRef = useRef(null);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const set = useCallback((status, message = '') => {
+    statusRef.current = status;
+    if (alive.current) setState({ status, message });
+  }, []);
+
+  // Payment is confirmed solely when the backend reports the order as paid (it
+  // is updated by the payment webhook). `note` is shown if confirmation does
+  // not arrive in time.
+  const confirm = useCallback(
+    async (note = '') => {
+      set('confirming');
+      for (let i = 0; i < POLL_ATTEMPTS; i += 1) {
+        if (!alive.current) return;
+        try {
+          const { order } = await getOrder(orderId);
+          if (PAID_STATUSES.has(order.status)) {
+            attemptRef.current = null;
+            set('confirmed');
+            onConfirmed?.(order);
+            return;
+          }
+        } catch {
+          /* transient: keep polling */
+        }
+        await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+      }
+      set('pending', note);
+    },
+    [orderId, onConfirmed, set]
+  );
+
+  // Widget success callback: have the backend verify the signed response for
+  // this payment attempt, then wait for the authoritative order status. A
+  // verified signature alone is never shown as a successful payment.
+  // (paymentStatus in the verification result is the attempt's current state,
+  // which can still reflect an earlier failed try in the same window, so it is
+  // not used to decide the outcome.)
+  const submit = useCallback(
+    async (paymentId, response) => {
+      set('verifying');
+      let note = '';
+      try {
+        await verifyCheckoutPayment({ paymentId, ...response });
+      } catch (e) {
+        // Keep checking the order anyway: the webhook remains authoritative.
+        note = toApiError(e).message;
+      }
+      await confirm(note);
+    },
+    [confirm, set]
+  );
+
+  // Starts (or retries) payment for the real order: initiate, then open Razorpay.
+  const pay = useCallback(async () => {
+    if (BUSY.has(statusRef.current) || statusRef.current === 'pending') return;
+    set('starting');
+
+    let attempt = attemptRef.current;
+    if (!attempt) {
+      try {
+        const { paymentId, clientToken } = await initiatePayment(orderId);
+        attempt = { paymentId, clientToken };
+        attemptRef.current = attempt;
+      } catch (e) {
+        set('error', toApiError(e).message);
+        return;
+      }
+    }
+
+    // Razorpay keeps its window open after a failed try and lets the customer
+    // retry inside it, so the success callback may follow a failure. It is
+    // acted on at most once per window.
+    let submitted = false;
+    try {
+      set('open');
+      await openRazorpayCheckout(attempt.clientToken, {
+        description: orderNumber ? `Order ${orderNumber}` : 'Arhaviora order',
+        handlers: {
+          onSubmitted: (response) => {
+            if (submitted) return;
+            submitted = true;
+            submit(attempt.paymentId, response);
+          },
+          onDismiss: () => {
+            if (statusRef.current === 'open') set('cancelled');
+          },
+          onFailed: (message) => {
+            attemptRef.current = null;
+            set('failed', message);
+          },
+        },
+      });
+    } catch (e) {
+      set('error', e.message || 'Could not open the payment window.');
+    }
+  }, [orderId, orderNumber, submit, set]);
+
+  return { state, pay };
+};
+
+export default usePayment;
