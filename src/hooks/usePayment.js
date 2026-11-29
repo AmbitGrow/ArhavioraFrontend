@@ -19,8 +19,10 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
   const alive = useRef(true);
   const statusRef = useRef('idle');
   // The backend payment attempt opened for this order: { paymentId, clientToken }.
-  // Reused when the customer closes the window and tries again, so a dismissal
-  // does not create another payment attempt. Dropped after a failure.
+  // Every retry in this page session (after a dismissal OR a failed try) reopens
+  // the same attempt, i.e. the same Razorpay order, instead of initiating a new
+  // chargeable one. A backend that allows one attempt per order answers a second
+  // initiate (e.g. after a reload) with 409, which is shown as-is.
   const attemptRef = useRef(null);
 
   useEffect(() => {
@@ -117,8 +119,7 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
             if (statusRef.current === 'open') set('cancelled');
           },
           onFailed: (message) => {
-            attemptRef.current = null;
-            set('failed', message);
+            set('failed', message); // keep the attempt: "Try again" reuses it
           },
         },
       });

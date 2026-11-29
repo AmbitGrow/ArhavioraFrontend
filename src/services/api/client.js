@@ -29,12 +29,17 @@ const refreshSession = () => {
   return refreshing;
 };
 
+// Endpoints that establish or end a session are never refreshed-and-retried.
+// /auth/me is deliberately NOT here: it is the session check on every page load,
+// and must recover via /auth/refresh once the short-lived access cookie expires.
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error?.config;
-    const isAuthUrl = typeof config?.url === 'string' && config.url.startsWith('/auth/');
-    if (error?.response?.status === 401 && config && !config._retried && !config._skipRefresh && !isAuthUrl) {
+    const skip = typeof config?.url === 'string' && NO_REFRESH.some((p) => config.url.startsWith(p));
+    if (error?.response?.status === 401 && config && !config._retried && !config._skipRefresh && !skip) {
       config._retried = true;
       try {
         await refreshSession();
