@@ -18,6 +18,7 @@ import { Wishlist } from './pages/Wishlist/Wishlist';
 import { Account } from './pages/Account/Account';
 import { Orders } from './pages/Orders/Orders';
 import { useWishlist } from './hooks/useWishlist';
+import { PURCHASING_DISABLED_TITLE, PURCHASING_ENABLED } from './config/release';
 
 function AppLayout() {
   const navigate = useNavigate();
@@ -74,6 +75,10 @@ function AppLayout() {
   const handleToggleWishlist = (productId, isAdded) => toggleWishlist(productId, isAdded);
 
   const handleProceedToCheckout = () => {
+    if (!PURCHASING_ENABLED) {
+      showToast(`${PURCHASING_DISABLED_TITLE}.`);
+      return;
+    }
     checkout.goToAddressStep();
     navigate('/checkout');
   };
