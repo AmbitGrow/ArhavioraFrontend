@@ -137,7 +137,10 @@ const CancelOrderControl = ({ order, onCancelled, onRejected }) => {
       if (error.isNetworkError) {
         message = "We couldn't confirm whether your order was cancelled. Its current status is shown above.";
       } else if (error.status === 409) {
-        message = 'This order can no longer be cancelled. Its current status is shown above.';
+        // The backend's 409 reason is safe to show (5xx messages are masked in
+        // toApiError) and tells the customer why, e.g. the order's current status.
+        const reason = error.message ? ` ${error.message.replace(/\.?$/, '.')}` : '';
+        message = `We couldn't cancel this order.${reason} Its current status is shown above.`;
       } else if (error.status === 404) {
         message = "We couldn't find this order.";
       } else {
@@ -183,6 +186,8 @@ const OrderDetail = ({ id }) => {
   // Order returned by a successful cancellation (same projection as getOrder).
   const [latest, setLatest] = useState(null);
   const [cancelResult, setCancelResult] = useState(null); // { ok, message }
+  // True while an in-page payment is in progress or awaiting confirmation.
+  const [paymentActive, setPaymentActive] = useState(false);
 
   if (state.loading) return <StatusPanel>Loading your order…</StatusPanel>;
   if (state.error) {
@@ -289,6 +294,7 @@ const OrderDetail = ({ id }) => {
         {pending && (
           <PaymentPanel
             order={order}
+            onActivityChange={setPaymentActive}
             onConfirmed={(confirmed) => {
               setPaid(true);
               if (confirmed?.id === order.id) setLatest(confirmed); // backend order, now PAID or later
@@ -299,10 +305,17 @@ const OrderDetail = ({ id }) => {
 
       <div className="status-panel-actions" style={{ marginTop: 24 }}>
         <Link to="/orders" className="status-panel-cta is-outline">All orders</Link>
-        {cancellable && (
+        {cancellable && !paymentActive && (
           <CancelOrderControl order={order} onCancelled={handleCancelled} onRejected={handleRejected} />
         )}
       </div>
+      {cancellable && paymentActive && (
+        // UI containment only: it does not make cancellation and payment
+        // settlement atomic (backend #463).
+        <p className="checkout-item-meta" style={note} role="status">
+          Cancellation is unavailable while a payment for this order is in progress or awaiting confirmation.
+        </p>
+      )}
       {order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
         <p className="checkout-item-meta" style={note}>
           To cancel a paid order, please <Link to="/contact">contact us</Link>.

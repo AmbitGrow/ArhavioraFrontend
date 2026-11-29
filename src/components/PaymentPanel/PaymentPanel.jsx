@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { usePayment } from '../../hooks/usePayment';
 
 const note = { marginTop: 12, fontSize: 13 };
@@ -6,13 +6,21 @@ const note = { marginTop: 12, fontSize: 13 };
 // Pay-now control for an existing, unpaid order. Reports exactly what the
 // backend and payment widget report; success appears only once the backend
 // shows the order as paid.
-export const PaymentPanel = ({ order, onConfirmed }) => {
+// onActivityChange(active): true while a payment is starting, open, being
+// verified or confirmed, or has been submitted but not yet confirmed (pending).
+// Lets the page withhold actions such as cancellation during that time.
+export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
   const { state, pay } = usePayment({
     orderId: order.id,
     orderNumber: order.orderNumber,
     onConfirmed,
   });
   const busy = ['starting', 'open', 'verifying', 'confirming'].includes(state.status);
+  const active = busy || state.status === 'pending';
+  useEffect(() => {
+    onActivityChange?.(active);
+  }, [active, onActivityChange]);
+  useEffect(() => () => onActivityChange?.(false), [onActivityChange]);
 
   const messages = {
     starting: ['status', 'Starting your payment…', '#7A7770'],
