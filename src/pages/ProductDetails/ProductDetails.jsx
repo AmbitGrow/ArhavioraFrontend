@@ -1,4 +1,3 @@
-import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { HeartIcon, ChevronRightIcon } from '../../components/Icons/Icons';
@@ -102,7 +101,7 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
   const babyNameLength = [...babyName].length;
   const babyNameTooLong = personalizationEnabled && babyNameLength > maxCharacters;
   const discount = variant ? discountPercent(variant.price, variant.compareAtPrice) : 0;
-  const canAdd = commerceEnabled && Boolean(variant) && !babyNameTooLong;
+  const canAdd = Boolean(variant) && !babyNameTooLong;
 
   const addCurrentSelection = async () => {
     if (!canAdd) return false;

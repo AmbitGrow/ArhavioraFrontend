@@ -1,4 +1,6 @@
 import { api } from './client';
+import { ApiError } from './errors';
+import { PURCHASING_ENABLED } from '../../config/release';
 
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
@@ -37,8 +39,11 @@ export const shipOrder = (id, { trackingNumber, trackingCarrier }) =>
 // SHIPPED -> DELIVERED.
 export const deliverOrder = (id) => api.post(`/admin/orders/${id}/deliver`);
 // PENDING_PAYMENT / PAID -> CANCELLED (stock released). Does not start a refund.
+// While purchasing is disabled (config/release.js) it rejects without any request.
 export const cancelAdminOrder = (id, reason) =>
-  api.post(`/admin/orders/${id}/cancel`, reason ? { reason } : undefined);
+  !PURCHASING_ENABLED
+    ? Promise.reject(new ApiError({ message: 'Order cancellation is disabled while online ordering is off.' }))
+    : api.post(`/admin/orders/${id}/cancel`, reason ? { reason } : undefined);
 // -> { payments: [{ id, provider, providerPaymentId, amount, currency, status, failureReason, createdAt, updatedAt }] }
 export const getOrderPayments = (orderId) => api.get(`/payments/${orderId}`);
 

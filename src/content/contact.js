@@ -22,6 +22,8 @@ export const BUSINESS = {
   instagramHandle: '@arhaviora',
   website: 'arhaviora.com',
   grievanceContact: 'Kiruba',
-  // Not displayed until registration verification is confirmed.
-  gstin: { value: '33OCHPK6092R1ZK', verified: false },
+  // Not displayed or shipped until GST registration is verified (Website Content
+  // Handoff v2.0): set the value and `verified: true` together at that point.
+  // Keeping the unverified number out of source keeps it out of the public bundle.
+  gstin: { value: null, verified: false },
 };

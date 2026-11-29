@@ -5,6 +5,7 @@ import { PAGES, POLICY_EFFECTIVE_DATE, POLICY_GROUP } from '../../content/pages'
 import '../Checkout/Checkout.css';
 import './ContentPage.css';
 import { useSeo } from '../../hooks/useSeo';
+import { PURCHASING_ENABLED, PURCHASING_POLICY_NOTICE } from '../../config/release';
 
 // Inline markup used by src/content/pages.js: [text](href) and **bold**.
 // Internal paths use the router; mailto:, tel: and https: are plain anchors
@@ -52,6 +53,11 @@ export const ContentPage = ({ page }) => {
         <h1 id="content-heading" className="checkout-summary-heading">{content.title}</h1>
         {content.effectiveDate && POLICY_EFFECTIVE_DATE && (
           <p className="checkout-item-meta">Effective date: {POLICY_EFFECTIVE_DATE}</p>
+        )}
+        {content.purchasing && !PURCHASING_ENABLED && (
+          <p className="checkout-payment-unavailable" role="note" style={{ marginTop: 12, fontSize: 14, color: '#7A7770' }}>
+            {PURCHASING_POLICY_NOTICE}
+          </p>
         )}
         {content.policyGroup && (
           <nav className="checkout-item-meta" aria-label={POLICY_GROUP.name}>

@@ -1,4 +1,3 @@
-import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/Icons/Icons';
@@ -252,7 +251,7 @@ export const Cart = ({
             </div>
 
             <p role="note" style={{ fontSize: 13, color: '#7A7770', margin: '0 0 12px' }}>
-              {commerceEnabled ? 'Shipping and the final total are confirmed at checkout.' : orderingUnavailable}
+              Shipping and the final total are confirmed at checkout.
             </p>
 
             {PURCHASING_ENABLED ? (

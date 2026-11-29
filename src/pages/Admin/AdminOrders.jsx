@@ -1,4 +1,3 @@
-import { commerceEnabled } from '../../config/commerce';
 import React, { useRef, useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import {
@@ -10,6 +9,7 @@ import {
   shipOrder,
 } from '../../services/api/admin';
 import { formatMoney } from '../../utils/currency';
+import { PURCHASING_ENABLED } from '../../config/release';
 import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, formatDateTime, statusText } from './adminShared';
 
 // Order Management (ORDER-007). Transitions follow the backend matrix:
@@ -21,6 +21,11 @@ import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, forma
 // pending under backend #463), so it is not offered; set to true only once that
 // is in place and verified.
 const PAID_CANCELLATION_ENABLED = false;
+// Browsing-only release (config/release.js): no admin cancellation at all,
+// whatever the order status. Independent of PAID_CANCELLATION_ENABLED. The
+// backend authorizes and enforces this on its own (#505, COMMERCE_ENABLED).
+const ADMIN_CANCELLATION_ENABLED = PURCHASING_ENABLED;
+const CANCELLABLE_STATUSES = new Set(PAID_CANCELLATION_ENABLED ? ['PENDING_PAYMENT', 'PAID'] : ['PENDING_PAYMENT']);
 
 const Payments = ({ order }) => {
   const state = useAsync(() => getOrderPayments(order.id), [order.id]);
@@ -62,6 +67,8 @@ const OrderActions = ({ order, onDone }) => {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
 
+  const cancellable = ADMIN_CANCELLATION_ENABLED && CANCELLABLE_STATUSES.has(order.status);
+
   const run = async (request, okText) => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -91,11 +98,16 @@ const OrderActions = ({ order, onDone }) => {
             {busy ? 'Saving…' : 'Mark delivered'}
           </button>
         )}
-        {commerceEnabled && (order.status === 'PENDING_PAYMENT' || (order.status === 'PAID' && PAID_CANCELLATION_ENABLED)) && (
+        {cancellable && (
           <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode('cancel')}>Cancel order</button>
         )}
       </div>
-      {commerceEnabled && order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
+      {!ADMIN_CANCELLATION_ENABLED && (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') && (
+        <p className="admin-muted">
+          Order cancellation is disabled while online ordering is off (browsing-only release).
+        </p>
+      )}
+      {ADMIN_CANCELLATION_ENABLED && order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
         <p className="admin-muted">
           Paid orders cannot be cancelled here yet: cancellation does not start a refund until refund-first handling is in place (backend #463).
         </p>
@@ -127,14 +139,14 @@ const OrderActions = ({ order, onDone }) => {
           </div>
         </div>
       )}
-      {commerceEnabled && mode === 'cancel' && (
+      {cancellable && mode === 'cancel' && (
         <div className="admin-form" style={{ marginTop: 12 }} role="alertdialog" aria-label={`Cancel order ${order.orderNumber}`}>
           <p className="admin-span admin-msg is-error">
             Cancel order {order.orderNumber}? Stock is released. A refund is not started automatically{order.status === 'PAID' ? ' — this order is paid' : ''}.
           </p>
           <label className="admin-span">Reason (optional, max 500)<input value={form.reason} maxLength={500} onChange={set('reason')} /></label>
           <div className="admin-actions admin-span">
-            <button type="button" className="admin-btn" disabled={busy} onClick={() => run(() => cancelAdminOrder(order.id, form.reason.trim()), `Order ${order.orderNumber} cancelled.`)}>Yes, cancel order</button>
+            <button type="button" className="admin-btn" disabled={busy} onClick={() => cancellable && run(() => cancelAdminOrder(order.id, form.reason.trim()), `Order ${order.orderNumber} cancelled.`)}>Yes, cancel order</button>
             <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode(null)}>Keep order</button>
           </div>
         </div>

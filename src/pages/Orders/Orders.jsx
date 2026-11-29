@@ -1,4 +1,3 @@
-import { commerceEnabled } from '../../config/commerce';
 import React, { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';

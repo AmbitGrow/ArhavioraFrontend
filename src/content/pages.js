@@ -9,6 +9,10 @@
 //
 // Inline links use [text](href): internal paths, mailto:, tel: or https:.
 //
+// `purchasing: true` marks pages describing ordering, payment, cancellation or
+// refunds: while purchasing is disabled (config/release.js) ContentPage shows a
+// browsing-only notice above them. The approved wording itself is unchanged.
+//
 // POLICY_EFFECTIVE_DATE must be set to the actual production publication date
 // (handoff p.1/p.6). It is not invented here; while null, no date is shown.
 export const POLICY_EFFECTIVE_DATE = null;
@@ -121,6 +125,7 @@ export const PAGES = {
   terms: {
     title: 'Terms & Conditions',
     effectiveDate: true,
+    purchasing: true,
     intro: [
       'Welcome to Arhaviora. These terms govern use of the Arhaviora website and purchases through the online store, subject to applicable law.',
     ],
@@ -183,6 +188,7 @@ export const PAGES = {
     title: 'Shipping Policy',
     policyGroup: true,
     effectiveDate: true,
+    purchasing: true,
     sections: [
       {
         heading: 'Shipping and delivery',
@@ -198,6 +204,7 @@ export const PAGES = {
     title: 'Cancellation Policy',
     policyGroup: true,
     effectiveDate: true,
+    purchasing: true,
     sections: [
       {
         heading: 'Cancellation eligibility',
@@ -220,6 +227,7 @@ export const PAGES = {
     title: 'Returns and Refund Policy',
     policyGroup: true,
     effectiveDate: true,
+    purchasing: true,
     sections: [
       {
         heading: 'Returns, exchanges and replacements',
