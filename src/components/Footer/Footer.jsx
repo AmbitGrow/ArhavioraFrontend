@@ -90,7 +90,7 @@ export const Footer = () => {
                 <li><Link to="/shop?category=clothing">Baby Clothing</Link></li>
                 <li><Link to="/shop?category=maternity">Maternity Dresses</Link></li>
                 <li><Link to="/shop?category=nursery">Nursery Essentials</Link></li>
-                <li><Link to="/shop?category=hampers">Gift Boxes</Link></li>
+                <li><Link to="/gift-boxes">Gift Boxes</Link></li>
                 <li><Link to="/shop?category=bestsellers">Best Sellers</Link></li>
               </ul>
             </div>

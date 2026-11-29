@@ -9,6 +9,7 @@ import { PURCHASING_ENABLED } from '../../config/release';
 import { getPaymentHistory } from '../../services/api/payments';
 import { toApiError } from '../../services/api/errors';
 import { formatMoney } from '../../utils/currency';
+import { SnapshotGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import '../Checkout/Checkout.css';
 
 // The backend order-status matrix allows PENDING_PAYMENT and PAID to move to
@@ -248,6 +249,7 @@ const OrderDetail = ({ id }) => {
         </p>
       )}
 
+      {order.items.length > 0 && (
       <div className="checkout-summary-card checkout-items-card">
         <ul className="checkout-item-list">
           {order.items.map((item, index) => (
@@ -270,10 +272,12 @@ const OrderDetail = ({ id }) => {
             </li>
           ))}
         </ul>
-        {order.giftBoxes?.length > 0 && (
-          <p className="checkout-item-meta">Includes {order.giftBoxes.length} gift box{order.giftBoxes.length > 1 ? 'es' : ''}.</p>
-        )}
       </div>
+      )}
+      {/* Purchase-time snapshots only; never the live catalogue. */}
+      {(order.giftBoxes || []).map((box) => (
+        <SnapshotGiftBox key={box.id} box={box} />
+      ))}
 
       <div className="checkout-summary-card checkout-totals-card">
         <div className="checkout-totals-rows">

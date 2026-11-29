@@ -9,6 +9,8 @@ import { describeCheckoutError, resolveBillingAddressId } from '../../features/c
 import { Input } from '../../components/Input/Input';
 import { formatMoney } from '../../utils/currency';
 import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
+import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
+import { describeGiftBoxItem, useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import {
   PURCHASING_DISABLED_MESSAGE,
   PURCHASING_DISABLED_TITLE,
@@ -77,6 +79,8 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
     () => getCheckoutSummary({ cartId, shippingAddressId: address.id }),
     [cartId, address.id]
   );
+  // Summary gift boxes carry ids and backend prices; names come from the live template.
+  const giftBoxTemplates = useGiftBoxTemplates((state.data?.giftBoxes || []).map((b) => b.giftBoxTemplateId));
 
   if (state.loading) return <StatusPanel>Loading your order summary…</StatusPanel>;
   if (state.error) {
@@ -100,18 +104,25 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
       ? billingChoice
       : resolveBillingAddressId(addresses, address.id);
   const placing = placement.status === 'placing';
-  const allAvailable = summary.items.every((item) => item.available);
+  // Ordinary lines carry `available` from the backend; gift-box selections are
+  // purchasable only when the live template confirms every selection.
+  const giftBoxItemsAvailable = (summary.giftBoxes || []).every((box) =>
+    box.items.every((item) => describeGiftBoxItem(giftBoxTemplates[box.giftBoxTemplateId], item).available === true)
+  );
+  const allAvailable = summary.items.every((item) => item.available) && giftBoxItemsAvailable;
   const addressLine = [address.line1, address.line2, address.city, address.state, address.postalCode]
     .filter(Boolean)
     .join(', ');
 
-  const handlePlaceOrder = () =>
+  const handlePlaceOrder = () => {
+    if (placing || !allAvailable) return;
     onPlaceOrder({
       cartId,
       shippingAddressId: address.id,
       billingAddressId,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
+  };
 
   return (
     <section className="checkout-summary-panel" aria-labelledby="checkout-summary-heading">
@@ -157,6 +168,7 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
         />
       </div>
 
+      {summary.items.length > 0 && (
       <div className="checkout-summary-card checkout-items-card">
         <ul className="checkout-item-list">
           {summary.items.map((item, index) => (
@@ -179,10 +191,11 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
             </li>
           ))}
         </ul>
-        {summary.giftBoxes?.length > 0 && (
-          <p className="checkout-item-meta">Includes {summary.giftBoxes.length} gift box{summary.giftBoxes.length > 1 ? 'es' : ''}.</p>
-        )}
       </div>
+      )}
+      {(summary.giftBoxes || []).map((box) => (
+        <LiveGiftBox key={box.id} box={box} template={giftBoxTemplates[box.giftBoxTemplateId]} />
+      ))}
 
       <div className="checkout-summary-card checkout-totals-card">
         <div className="checkout-totals-rows">
@@ -321,6 +334,8 @@ export const Checkout = ({
     );
   }
 
+  // A cart with only gift boxes is not empty.
+  const cartIsEmpty = !cart || (cart.items.length === 0 && (cart.giftBoxes || []).length === 0);
   let body;
   if (authStatus === 'loading') {
     body = <StatusPanel>Loading…</StatusPanel>;
@@ -346,7 +361,7 @@ export const Checkout = ({
         {cartError.message}
       </StatusPanel>
     );
-  } else if ((!cart || cart.items.length === 0) && pendingAttempt) {
+  } else if (cartIsEmpty && pendingAttempt) {
     // A previous attempt was sent but never confirmed. Retrying reuses its key,
     // so the backend returns the existing order instead of creating another.
     body = (
@@ -360,7 +375,7 @@ export const Checkout = ({
           : "We're not sure your last order went through. Check again — this will not create a duplicate."}
       </StatusPanel>
     );
-  } else if (!cart || cart.items.length === 0) {
+  } else if (cartIsEmpty) {
     body = (
       <StatusPanel title="Your cart is empty" actions={[{ label: 'Continue Shopping', to: '/shop' }]}>
         Add something to your cart to begin checkout.
