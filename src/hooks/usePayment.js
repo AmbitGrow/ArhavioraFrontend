@@ -21,8 +21,11 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
   // The backend payment attempt opened for this order: { paymentId, clientToken }.
   // Every retry in this page session (after a dismissal OR a failed try) reopens
   // the same attempt, i.e. the same Razorpay order, instead of initiating a new
-  // chargeable one. A backend that allows one attempt per order answers a second
-  // initiate (e.g. after a reload) with 409, which is shown as-is.
+  // chargeable one. This ref is memory-only: after a reload "Pay now" calls
+  // /payments/initiate again. Current backend develop creates a new attempt on
+  // every initiate; cross-reload one-attempt/resume behaviour is a backend
+  // contract still pending (#463 / PR #494), and any initiate error (including
+  // a future 409) is shown as-is. Payment acceptance is blocked until then.
   const attemptRef = useRef(null);
 
   useEffect(() => {

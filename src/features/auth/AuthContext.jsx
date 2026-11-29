@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as authApi from '../../services/api/auth';
+import { clearCheckoutSession } from '../checkout/orderFlow';
 
 const AuthContext = createContext(null);
 
@@ -56,6 +57,8 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // Clear local session state regardless of the server response.
     }
+    // This tab's persisted checkout recovery belongs to the customer signing out.
+    clearCheckoutSession();
     setUser(null);
     setStatus('anonymous');
   }, []);
