@@ -11,7 +11,7 @@ Requirements for deploying this storefront and admin app as a Railway service. T
 | Output directory | `dist/` |
 | Start command | `npm run start` → `vite preview` (set in `railway.json`) |
 | Port | `PORT` (Railway sets it; `vite.config.js` binds `0.0.0.0:$PORT`) |
-| Allowed host | `RAILWAY_PUBLIC_DOMAIN` (Railway sets it; `vite.config.js` allows it) |
+| Allowed hosts | `vite preview` answers 403 to any other `Host`. Allowed: `RAILWAY_PUBLIC_DOMAIN` (set by Railway), the host of `VITE_SITE_URL` (e.g. `arhaviora.com`), and `PREVIEW_ALLOWED_HOSTS` (comma-separated, e.g. `www.arhaviora.com` or a staging custom domain). Every custom domain attached to the service must be covered. |
 | SPA fallback | Built in: unknown paths such as `/orders/<id>` or `/admin/products` return `index.html` |
 | robots | `public/robots.txt` disallows `/admin`, `/cart`, `/checkout`, `/account`, `/orders`, `/wishlist`, `/login`, `/register` |
 
@@ -31,6 +31,12 @@ Vite inlines `VITE_*` variables into the bundle **at build time**. Changing one 
 | `VITE_WHATSAPP_NUMBER` | `917904654700` | Product Owner approved (+91 79046 54700 → `https://wa.me/917904654700`). Empty hides all WhatsApp links. |
 
 The bundle contains no secrets: Razorpay, SMTP and JWT secrets live only in the backend. The Razorpay `keyId` reaches the browser at payment time from `POST /payments/initiate`.
+
+## Runtime variables (read by `vite preview` at start-up)
+
+| Variable | Value |
+|---|---|
+| `PREVIEW_ALLOWED_HOSTS` | Extra hosts for custom domains, comma-separated. Production: `www.arhaviora.com` (if attached); `arhaviora.com` is already allowed through `VITE_SITE_URL`. |
 
 ## Backend settings the frontend depends on (owner: backend)
 
