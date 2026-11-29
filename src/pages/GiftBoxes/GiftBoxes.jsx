@@ -84,7 +84,10 @@ const ChoiceRow = ({ choice, value, onChange, disabled }) => {
   const named = acceptsBabyName(product);
   const nameLength = babyNameLength(value.name);
   const tooLong = named && nameLength > product.personalizationMaxCharacters;
-  const unavailable = value.selected && !variant;
+  // A saved selection is unusable when its choice is no longer available or its
+  // variant is no longer offered.
+  const unavailable = value.selected && (!choice.isAvailable || !variant);
+  const canChooseAnother = choice.isAvailable && choice.variants.length > 0;
   const baseCharge = Number(product.personalizationBaseCharge) || 0;
   const perCharacter = Number(product.personalizationPricePerCharacter) || 0;
   const inputId = `gb-name-${choice.id}`;
@@ -108,7 +111,7 @@ const ChoiceRow = ({ choice, value, onChange, disabled }) => {
           <div style={{ marginTop: 8 }}>
             {unavailable && (
               <p className="checkout-item-meta" role="alert" style={errorNote}>
-                Your previous option is no longer available. {choice.variants.length ? 'Choose another option' : 'Remove this item'} to continue.
+                Your previous option is no longer available. {canChooseAnother ? 'Choose another option' : 'Remove this item'} to continue.
               </p>
             )}
             {choice.variants.length > 1 && (
@@ -276,7 +279,8 @@ const Builder = ({ templateId, boxId, cart, cartLoading, onCartChanged, onToast 
   if (picked.length === 0) problems.push('Select at least one product for your gift box.');
   picked.forEach(({ choice, variantId, name }) => {
     const label = choice.label || choice.product.name;
-    if (!choice.variants.some((v) => v.id === variantId)) problems.push(`Choose an available option for ${label}.`);
+    if (!choice.isAvailable) problems.push(`${label} is no longer available. Remove it to continue.`);
+    else if (!choice.variants.some((v) => v.id === variantId)) problems.push(`Choose an available option for ${label}.`);
     if (acceptsBabyName(choice.product) && babyNameLength(name) > choice.product.personalizationMaxCharacters) {
       problems.push(`The baby name for ${label} is too long.`);
     }
