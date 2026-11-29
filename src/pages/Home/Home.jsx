@@ -255,7 +255,7 @@ export const Home = ({ onToggleWishlist = () => { }, wishlist = [] }) => {
       </section>
 
       {/* 10. FAQ */}
-      <section className="hp-faq">
+      <section className="hp-faq" id="faqs">
         <div className="hp-faq-layout">
           <div className="hp-faq-left">
             <h2 className="hp-faq-h2">Frequently<br />Asked<br />Questions</h2>

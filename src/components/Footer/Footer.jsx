@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { whatsappUrl } from '../../content/contact';
 import './Footer.css';
 
 export const Footer = () => {
+  const whatsapp = whatsappUrl();
   return (
     <footer className="site-footer">
       <div className="footer-container">
@@ -44,9 +46,11 @@ export const Footer = () => {
 
           {/* Social Icons Row */}
           <div className="footer-social-row">
-            <a href="https://whatsapp.com" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
-              <img src="/assets/icons/whatsapp.svg" alt="WhatsApp" className="footer-social-icon" />
-            </a>
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
+                <img src="/assets/icons/whatsapp.svg" alt="WhatsApp" className="footer-social-icon" />
+              </a>
+            )}
             <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
               <img src="/assets/icons/indeed.svg" alt="LinkedIn" className="footer-social-icon" />
             </a>
@@ -100,11 +104,9 @@ export const Footer = () => {
               <h5 className="footer-col-title">Company</h5>
               <ul className="footer-links-list">
                 <li><Link to="/about">About Arhaviora</Link></li>
-                <li><Link to="/story">Our Story</Link></li>
                 <li><Link to="/contact">Contact Us</Link></li>
-                <li><Link to="/shipping">Shipping & Returns</Link></li>
-                <li><Link to="/faqs">FAQs</Link></li>
                 <li><Link to="/privacy">Privacy Policy</Link></li>
+                <li><Link to="/terms">Terms and Conditions</Link></li>
               </ul>
             </div>
 
@@ -112,9 +114,9 @@ export const Footer = () => {
             <div className="footer-links-col">
               <h5 className="footer-col-title">Customer Care</h5>
               <ul className="footer-links-list">
-                <li><Link to="/faqs">FAQs</Link></li>
-                <li><Link to="/shipping">Shipping & Returns</Link></li>
-                <li><Link to="/returns">Return Policy</Link></li>
+                <li><Link to="/#faqs">FAQs</Link></li>
+                <li><Link to="/shipping">Shipping Policy</Link></li>
+                <li><Link to="/contact">Contact Us</Link></li>
               </ul>
             </div>
           </div>
