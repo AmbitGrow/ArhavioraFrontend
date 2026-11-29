@@ -1,3 +1,4 @@
+import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React, { useEffect } from 'react';
 import { usePayment } from '../../hooks/usePayment';
 
@@ -10,7 +11,7 @@ const note = { marginTop: 12, fontSize: 13 };
 // verified or confirmed, has been submitted but not yet confirmed (pending), or
 // the backend reports an existing attempt it will not replace (unresolved; it
 // also refuses cancellation then). Lets the page withhold cancellation.
-export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
+const ActivePaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
   const { state, pay } = usePayment({
     orderId: order.id,
     orderNumber: order.orderNumber,
@@ -68,5 +69,13 @@ export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
     </>
   );
 };
+
+export const PaymentPanel = (props) => commerceEnabled ? (
+  <ActivePaymentPanel {...props} />
+) : (
+  <p role="status" className="checkout-payment-unavailable" style={note}>
+    {orderingUnavailable}
+  </p>
+);
 
 export default PaymentPanel;

@@ -1,3 +1,4 @@
+import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/Icons/Icons';
@@ -23,6 +24,7 @@ export const Cart = ({
   useSeo({ title: 'Cart', noindex: true });
   const navigate = useNavigate();
   const handleProceedToCheckout = () => {
+    if (!commerceEnabled) return;
     if (onProceedToCheckout) {
       onProceedToCheckout();
       return;
@@ -249,13 +251,13 @@ export const Cart = ({
             </div>
 
             <p role="note" style={{ fontSize: 13, color: '#7A7770', margin: '0 0 12px' }}>
-              Shipping and the final total are confirmed at checkout.
+              {commerceEnabled ? 'Shipping and the final total are confirmed at checkout.' : orderingUnavailable}
             </p>
 
             <button
               type="button"
               className="cart-checkout-btn"
-              disabled={busy}
+              disabled={!commerceEnabled || busy}
               onClick={handleProceedToCheckout}
             >
               PROCEED TO CHECKOUT

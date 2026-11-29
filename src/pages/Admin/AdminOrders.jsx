@@ -1,3 +1,4 @@
+import { commerceEnabled } from '../../config/commerce';
 import React, { useRef, useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
 import {
@@ -90,11 +91,11 @@ const OrderActions = ({ order, onDone }) => {
             {busy ? 'Saving…' : 'Mark delivered'}
           </button>
         )}
-        {(order.status === 'PENDING_PAYMENT' || (order.status === 'PAID' && PAID_CANCELLATION_ENABLED)) && (
+        {commerceEnabled && (order.status === 'PENDING_PAYMENT' || (order.status === 'PAID' && PAID_CANCELLATION_ENABLED)) && (
           <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode('cancel')}>Cancel order</button>
         )}
       </div>
-      {order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
+      {commerceEnabled && order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
         <p className="admin-muted">
           Paid orders cannot be cancelled here yet: cancellation does not start a refund until refund-first handling is in place (backend #463).
         </p>
@@ -126,7 +127,7 @@ const OrderActions = ({ order, onDone }) => {
           </div>
         </div>
       )}
-      {mode === 'cancel' && (
+      {commerceEnabled && mode === 'cancel' && (
         <div className="admin-form" style={{ marginTop: 12 }} role="alertdialog" aria-label={`Cancel order ${order.orderNumber}`}>
           <p className="admin-span admin-msg is-error">
             Cancel order {order.orderNumber}? Stock is released. A refund is not started automatically{order.status === 'PAID' ? ' — this order is paid' : ''}.

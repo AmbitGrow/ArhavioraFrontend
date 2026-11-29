@@ -1,3 +1,4 @@
+import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
@@ -310,6 +311,13 @@ export const Checkout = ({
   onFinish,
 }) => {
   useSeo({ title: 'Checkout', noindex: true });
+  if (!commerceEnabled) {
+    return (
+      <div className="checkout-page status-page">
+        <StatusPanel title={orderingUnavailable} actions={[{ label: 'Continue shopping', to: '/shop' }]} />
+      </div>
+    );
+  }
   // A cart with only gift boxes is not empty.
   const cartIsEmpty = !cart || (cart.items.length === 0 && (cart.giftBoxes || []).length === 0);
   let body;

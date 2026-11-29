@@ -1,3 +1,4 @@
+import { commerceEnabled, orderingUnavailable } from '../../config/commerce';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
@@ -297,7 +298,7 @@ const Builder = ({ templateId, boxId, cart, cartLoading, onCartChanged, onToast 
   });
 
   const handleSave = async () => {
-    if (inFlight.current || problems.length) return;
+    if (!commerceEnabled || inFlight.current || problems.length) return;
     if (!isAuthenticated) {
       onToast?.('Please sign in to build a gift box.');
       navigate('/login', { state: { from: location.pathname + location.search } });
@@ -371,7 +372,8 @@ const Builder = ({ templateId, boxId, cart, cartLoading, onCartChanged, onToast 
         {error && (
           <p className="checkout-payment-unavailable" role="alert" style={errorNote}>{error}</p>
         )}
-        <button type="button" className="checkout-continue-btn" disabled={saving || problems.length > 0} onClick={handleSave}>
+        {!commerceEnabled && <p role="status" style={note}>{orderingUnavailable}</p>}
+        <button type="button" className="checkout-continue-btn" disabled={!commerceEnabled || saving || problems.length > 0} onClick={handleSave}>
           {saving ? 'SAVING…' : box ? 'SAVE GIFT BOX' : 'ADD GIFT BOX TO CART'}
         </button>
       </div>
