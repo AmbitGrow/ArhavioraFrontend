@@ -25,6 +25,11 @@ export const PaymentPanel = ({ order, onConfirmed }) => {
       `${state.message ? `We couldn't verify your payment response: ${state.message} ` : ''}We haven't received confirmation of your payment yet. This can take a few minutes. Your order stays as awaiting payment until it is confirmed — please check your orders shortly.`,
       '#7A7770',
     ],
+    unresolved: [
+      'status',
+      "A new payment can't be started for this order. If you have already paid, it will show as paid once the payment is confirmed — please check your orders shortly. If you haven't been charged, please contact us with your order number.",
+      '#7A7770',
+    ],
     cancelled: ['status', 'Payment cancelled. Your order is still waiting for payment — you can try again.', '#7A7770'],
     failed: ['alert', `Payment failed${state.message ? `: ${state.message}` : '.'} You can try again.`, '#9A3644'],
     error: ['alert', `We couldn't start your payment: ${state.message}`, '#9A3644'],
@@ -46,7 +51,7 @@ export const PaymentPanel = ({ order, onConfirmed }) => {
           {text}
         </p>
       )}
-      {state.status !== 'pending' && (
+      {state.status !== 'pending' && state.status !== 'unresolved' && (
         <button type="button" className="checkout-continue-btn" disabled={busy} onClick={pay}>
           {busy ? 'PLEASE WAIT…' : state.status === 'idle' ? 'PAY NOW' : 'TRY AGAIN'}
         </button>
