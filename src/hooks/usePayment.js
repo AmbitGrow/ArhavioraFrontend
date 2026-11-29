@@ -3,6 +3,7 @@ import { getOrder } from '../services/api/orders';
 import { initiatePayment, verifyCheckoutPayment } from '../services/api/payments';
 import { openRazorpayCheckout } from '../services/razorpay';
 import { toApiError } from '../services/api/errors';
+import { PURCHASING_ENABLED } from '../config/release';
 
 // Order statuses that mean the backend has recorded the payment.
 const PAID_STATUSES = new Set(['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED']);
@@ -13,11 +14,13 @@ const POLL_ATTEMPTS = 20;
 // While in one of these, a new pay() call is ignored.
 const BUSY = new Set(['starting', 'open', 'verifying', 'confirming']);
 
-// idle | starting | open | verifying | confirming | confirmed | pending | cancelled | failed | error | unresolved
+// idle | starting | open | verifying | confirming | confirmed | pending | cancelled | failed | error | unresolved | disabled
+// 'disabled': purchasing is off for this release (config/release.js); pay() does nothing.
 export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
-  const [state, setState] = useState({ status: 'idle', message: '' });
+  const initial = PURCHASING_ENABLED ? 'idle' : 'disabled';
+  const [state, setState] = useState({ status: initial, message: '' });
   const alive = useRef(true);
-  const statusRef = useRef('idle');
+  const statusRef = useRef(initial);
   // The backend payment attempt opened for this order: { paymentId, clientToken }.
   // Every retry in this page session (after a dismissal OR a failed try) reopens
   // the same attempt, i.e. the same Razorpay order, instead of initiating a new
@@ -89,6 +92,10 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
 
   // Starts (or retries) payment for the real order: initiate, then open Razorpay.
   const pay = useCallback(async () => {
+    if (!PURCHASING_ENABLED) {
+      set('disabled');
+      return;
+    }
     if (BUSY.has(statusRef.current) || statusRef.current === 'pending' || statusRef.current === 'unresolved') return;
     set('starting');
 

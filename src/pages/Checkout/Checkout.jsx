@@ -11,6 +11,11 @@ import { formatMoney } from '../../utils/currency';
 import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { describeGiftBoxItem, useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
+import {
+  PURCHASING_DISABLED_MESSAGE,
+  PURCHASING_DISABLED_TITLE,
+  PURCHASING_ENABLED,
+} from '../../config/release';
 import './Checkout.css';
 
 const CheckoutStepper = ({ steps, activeStep = 1 }) => (
@@ -308,6 +313,27 @@ export const Checkout = ({
   onRetryPendingAttempt,
   onFinish,
 }) => {
+  // Browsing-only release: direct /checkout visits get the notice only — no
+  // stepper, address step, order summary, saved order or pending-attempt retry.
+  if (!PURCHASING_ENABLED) {
+    return (
+      <div className="checkout-page">
+        <div className="checkout-body">
+          <StatusPanel
+            title={PURCHASING_DISABLED_TITLE}
+            actions={[
+              { label: 'Continue Shopping', to: '/shop' },
+              { label: 'Back to Cart', to: '/cart', outline: true },
+            ]}
+          >
+            {PURCHASING_DISABLED_MESSAGE}
+          </StatusPanel>
+        </div>
+        <div className="checkout-footer-separator" />
+      </div>
+    );
+  }
+
   // A cart with only gift boxes is not empty.
   const cartIsEmpty = !cart || (cart.items.length === 0 && (cart.giftBoxes || []).length === 0);
   let body;
