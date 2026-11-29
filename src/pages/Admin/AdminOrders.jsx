@@ -15,6 +15,11 @@ import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, forma
 // PAID -> PROCESSING (status endpoint), PROCESSING -> SHIPPED (manual tracking),
 // SHIPPED -> DELIVERED, PENDING_PAYMENT/PAID -> CANCELLED. There is no admin
 // order-detail endpoint, so line items and addresses are not shown here.
+//
+// Cancelling a PAID order does not start a refund yet (refund-first handling is
+// pending under backend #463), so it is not offered; set to true only once that
+// is in place and verified.
+const PAID_CANCELLATION_ENABLED = false;
 
 const Payments = ({ order }) => {
   const state = useAsync(() => getOrderPayments(order.id), [order.id]);
@@ -85,10 +90,15 @@ const OrderActions = ({ order, onDone }) => {
             {busy ? 'Saving…' : 'Mark delivered'}
           </button>
         )}
-        {(order.status === 'PENDING_PAYMENT' || order.status === 'PAID') && (
+        {(order.status === 'PENDING_PAYMENT' || (order.status === 'PAID' && PAID_CANCELLATION_ENABLED)) && (
           <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode('cancel')}>Cancel order</button>
         )}
       </div>
+      {order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
+        <p className="admin-muted">
+          Paid orders cannot be cancelled here yet: cancellation does not start a refund until refund-first handling is in place (backend #463).
+        </p>
+      )}
 
       {mode === 'processing' && (
         <div className="admin-form" style={{ marginTop: 12 }}>
