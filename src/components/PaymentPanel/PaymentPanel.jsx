@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { usePayment } from '../../hooks/usePayment';
 
 const note = { marginTop: 12, fontSize: 13 };
@@ -7,13 +7,22 @@ const note = { marginTop: 12, fontSize: 13 };
 // backend and payment widget report; success appears only once the backend
 // shows the order as paid. While purchasing is disabled for this release
 // (config/release.js) it shows a notice and no pay or retry control.
-export const PaymentPanel = ({ order, onConfirmed }) => {
+// onActivityChange(active): true while a payment is starting, open, being
+// verified or confirmed, has been submitted but not yet confirmed (pending), or
+// the backend reports an existing attempt it will not replace (unresolved; it
+// also refuses cancellation then). Lets the page withhold cancellation.
+export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
   const { state, pay } = usePayment({
     orderId: order.id,
     orderNumber: order.orderNumber,
     onConfirmed,
   });
   const busy = ['starting', 'open', 'verifying', 'confirming'].includes(state.status);
+  const active = busy || state.status === 'pending' || state.status === 'unresolved';
+  useEffect(() => {
+    onActivityChange?.(active);
+  }, [active, onActivityChange]);
+  useEffect(() => () => onActivityChange?.(false), [onActivityChange]);
 
   const messages = {
     starting: ['status', 'Starting your payment…', '#7A7770'],
