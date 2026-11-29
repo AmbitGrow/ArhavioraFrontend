@@ -21,6 +21,7 @@ import { GiftBoxes } from './pages/GiftBoxes/GiftBoxes';
 import { Contact } from './pages/Contact/Contact';
 import { ContentPage } from './pages/Content/ContentPage';
 import { useWishlist } from './hooks/useWishlist';
+import { PURCHASING_DISABLED_TITLE, PURCHASING_ENABLED } from './config/release';
 
 function AppLayout() {
   const navigate = useNavigate();
@@ -83,6 +84,10 @@ function AppLayout() {
   const handleToggleWishlist = (productId, isAdded) => toggleWishlist(productId, isAdded);
 
   const handleProceedToCheckout = () => {
+    if (!PURCHASING_ENABLED) {
+      showToast(`${PURCHASING_DISABLED_TITLE}.`);
+      return;
+    }
     checkout.goToAddressStep();
     navigate('/checkout');
   };
