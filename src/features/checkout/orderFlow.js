@@ -34,22 +34,42 @@ const uuidv4 = () => {
 const fingerprintOf = ({ cartId, shippingAddressId, billingAddressId, notes }) =>
   JSON.stringify([cartId, shippingAddressId, billingAddressId, notes || '']);
 
-// One logical checkout attempt = one idempotency key. The same inputs always
-// get the same key back (retries after a timeout or network failure); a key is
-// only generated when there is no attempt yet or the inputs changed. It lives
-// in sessionStorage so a page reload mid-request cannot lose it. Cleared only
-// once the backend has returned the real order.
-export const getCheckoutAttempt = (payload) => {
-  const existing = read(ATTEMPT_KEY);
+// sessionStorage belongs to the browser tab, not to an account, so everything
+// persisted here is tagged with the signed-in customer's id (ownerId) and only
+// ever restored for that same customer. A value owned by someone else (or an
+// untagged value from an older build) is discarded, never shown.
+const readOwned = (key, ownerId) => {
+  const value = read(key);
+  if (!value) return null;
+  if (!ownerId || value.ownerId !== ownerId) {
+    if (ownerId) write(key, null); // another customer's data: drop it
+    return null;
+  }
+  return value;
+};
+
+// Clears all persisted checkout state for this tab (logout).
+export const clearCheckoutSession = () => {
+  write(ATTEMPT_KEY, null);
+  write(PLACED_KEY, null);
+};
+
+// One logical checkout attempt = one idempotency key. The same inputs from the
+// same customer always get the same key back (retries after a timeout or
+// network failure); a key is only generated when there is no attempt yet or the
+// inputs changed. It lives in sessionStorage so a page reload mid-request cannot
+// lose it. Cleared only once the backend has returned the real order.
+export const getCheckoutAttempt = (payload, ownerId) => {
+  const existing = readOwned(ATTEMPT_KEY, ownerId);
   const fingerprint = fingerprintOf(payload);
   if (existing?.key && existing.fingerprint === fingerprint) return existing;
-  const attempt = { key: uuidv4(), fingerprint, payload };
+  const attempt = { key: uuidv4(), fingerprint, payload, ownerId };
   write(ATTEMPT_KEY, attempt);
   return attempt;
 };
 
-export const loadCheckoutAttempt = () => {
-  const a = read(ATTEMPT_KEY);
+export const loadCheckoutAttempt = (ownerId) => {
+  const a = readOwned(ATTEMPT_KEY, ownerId);
   return a?.key && a.payload ? a : null;
 };
 
@@ -71,11 +91,11 @@ export const toPlacedOrder = (checkoutResponse) => {
   };
 };
 
-export const loadPlacedOrder = () => {
-  const o = read(PLACED_KEY);
+export const loadPlacedOrder = (ownerId) => {
+  const o = readOwned(PLACED_KEY, ownerId);
   return o && typeof o.id === 'string' ? o : null;
 };
-export const savePlacedOrder = (order) => write(PLACED_KEY, order);
+export const savePlacedOrder = (order, ownerId) => write(PLACED_KEY, { ...order, ownerId });
 export const clearPlacedOrder = () => write(PLACED_KEY, null);
 
 // Billing falls back to the shipping address when no default billing address exists.
