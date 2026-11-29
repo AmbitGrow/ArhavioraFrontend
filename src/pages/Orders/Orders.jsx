@@ -12,8 +12,13 @@ import { SnapshotGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import '../Checkout/Checkout.css';
 import { useSeo } from '../../hooks/useSeo';
 
-// Mirrors the backend order-status matrix: only these can move to CANCELLED.
-const CANCELLABLE_STATUSES = new Set(['PENDING_PAYMENT', 'PAID']);
+// The backend order-status matrix allows PENDING_PAYMENT and PAID to move to
+// CANCELLED, but cancelling a paid order does not yet start a refund
+// (refund-first handling is pending under backend #463). Paid orders are therefore
+// not offered self-service cancellation; set this to true only once refunds are
+// in place and verified.
+const PAID_CANCELLATION_ENABLED = false;
+const CANCELLABLE_STATUSES = new Set(PAID_CANCELLATION_ENABLED ? ['PENDING_PAYMENT', 'PAID'] : ['PENDING_PAYMENT']);
 
 const note = { marginTop: 12, fontSize: 13 };
 
@@ -96,8 +101,10 @@ const RefundStatus = ({ orderId }) => {
   const received = payments.find((p) => p.status === 'SUCCEEDED');
 
   let text = '';
-  if (refunded) text = `Refund recorded: ${formatMoney(refunded.amount)} has been refunded.`;
-  else if (partial) text = `Partially refunded payment of ${formatMoney(partial.amount)}.`;
+  // Payment history exposes the payment amount, not a refunded amount, so a
+  // partial refund is reported by status only.
+  if (refunded) text = `Refund recorded for your payment of ${formatMoney(refunded.amount)}.`;
+  else if (partial) text = 'Part of your payment has been refunded.';
   else if (received) text = `Payment of ${formatMoney(received.amount)} received. A refund has not been recorded for this order yet.`;
   if (!text) return null;
 
@@ -296,6 +303,11 @@ const OrderDetail = ({ id }) => {
           <CancelOrderControl order={order} onCancelled={handleCancelled} onRejected={handleRejected} />
         )}
       </div>
+      {order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
+        <p className="checkout-item-meta" style={note}>
+          To cancel a paid order, please <Link to="/contact">contact us</Link>.
+        </p>
+      )}
     </section>
   );
 };
