@@ -1,0 +1,13 @@
+/* Links inside policy and contact copy must be recognisable as links: the
+   global stylesheet removes link colour and underline. Uses the existing accent. */
+.content-links a {
+  color: #D44D60;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.content-links a:hover,
+.content-links a:focus-visible {
+  text-decoration-thickness: 2px;
+}

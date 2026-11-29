@@ -1,10 +1,12 @@
 import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Input } from '../../components/Input/Input';
 import { submitContact } from '../../services/api/contact';
 import { toApiError } from '../../services/api/errors';
 import { E164 } from '../../services/api/addresses';
 import { BUSINESS, whatsappUrl } from '../../content/contact';
 import '../Checkout/Checkout.css';
+import '../Content/ContentPage.css';
 import { useSeo } from '../../hooks/useSeo';
 
 const LIMITS = { name: 100, subject: 150, message: 2000 };
@@ -26,7 +28,7 @@ const validate = (form) => {
 };
 
 export const Contact = () => {
-  useSeo({ title: 'Contact us', description: 'Send a message to Arhaviora.' });
+  useSeo({ title: 'Contact Us', description: 'For product enquiries, order assistance and complaints, please use our Contact page or the channels below.' });
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState({ state: 'idle', message: '' }); // idle | sending | sent | error
@@ -78,29 +80,41 @@ export const Contact = () => {
 
   return (
     <div className="status-page">
-      <section className="checkout-summary-panel" aria-labelledby="contact-heading">
-        <h1 id="contact-heading" className="checkout-summary-heading">Contact us</h1>
-        {whatsapp && (
-          <p className="checkout-delivery-line">
-            Prefer WhatsApp?{' '}
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer">Chat with us on WhatsApp</a>
-          </p>
-        )}
+      <section className="checkout-summary-panel content-links" aria-labelledby="contact-heading">
+        {/* Website Content Handoff v2.0, p.2 "Contact Us" */}
+        <h1 id="contact-heading" className="checkout-summary-heading">Contact Us</h1>
+        <p className="checkout-delivery-line">
+          For product enquiries, order assistance and complaints, please use our Contact page or the channels below.
+        </p>
 
         <address className="checkout-summary-card" style={{ fontStyle: 'normal' }} aria-label="Contact details">
-          <span className="checkout-card-label">{BUSINESS.name}</span>
-          <p className="checkout-delivery-line">{BUSINESS.address}</p>
+          <p className="checkout-delivery-line"><strong>Business:</strong> {BUSINESS.name}</p>
+          <p className="checkout-delivery-line"><strong>Address:</strong> {BUSINESS.address}</p>
           <p className="checkout-delivery-line">
-            Email: <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+            <strong>Email:</strong> <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
           </p>
           <p className="checkout-delivery-line">
-            Phone: <a href={BUSINESS.phoneHref}>{BUSINESS.phoneDisplay}</a>
+            <strong>Phone:</strong> <a href={BUSINESS.phoneHref}>{BUSINESS.phoneDisplay}</a>
           </p>
+          {whatsapp && (
+            <p className="checkout-delivery-line">
+              <strong>WhatsApp:</strong>{' '}
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer">{BUSINESS.whatsappDisplay}</a>
+            </p>
+          )}
           <p className="checkout-delivery-line">
-            Instagram: <a href={BUSINESS.instagram} target="_blank" rel="noopener noreferrer">@arhaviora</a>
+            <strong>Instagram:</strong>{' '}
+            <a href={BUSINESS.instagram} target="_blank" rel="noopener noreferrer">{BUSINESS.instagramHandle}</a>
           </p>
-          <p className="checkout-delivery-line">Grievance contact: {BUSINESS.grievanceContact}</p>
+          {BUSINESS.gstin.verified && (
+            <p className="checkout-delivery-line"><strong>GSTIN:</strong> {BUSINESS.gstin.value}</p>
+          )}
+          <p className="checkout-delivery-line"><strong>Grievance contact:</strong> {BUSINESS.grievanceContact}</p>
         </address>
+        <p className="checkout-delivery-line">
+          For order-related enquiries, please include your order reference. See our{' '}
+          <Link to="/returns">Shipping, Cancellation, Returns &amp; Exchanges Policy</Link> for complaint and refund information.
+        </p>
 
         <form className="checkout-summary-card" onSubmit={handleSubmit} noValidate>
           <Input label="Name" value={form.name} onChange={set('name')} error={errors.name} maxLength={LIMITS.name} autoComplete="name" disabled={sending} required />

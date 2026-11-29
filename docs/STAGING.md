@@ -26,6 +26,8 @@ Vite inlines `VITE_*` variables into the bundle **at build time**. Changing one 
 | Variable | Staging value | Notes |
 |---|---|---|
 | `VITE_API_BASE_URL` | `https://<staging-backend-host>/api/v1` | Must include `/api/v1`. `/health` is derived from the same origin. No localhost default exists in code. |
+| `VITE_ALLOW_INDEXING` | *(unset)* | Staging must stay unset so every page is `noindex`. Set `true` only for the production build on `arhaviora.com`. |
+| `VITE_SITE_URL` | *(unset)* | Production: `https://arhaviora.com` (canonical URLs). Leave unset on staging. |
 | `VITE_WHATSAPP_NUMBER` | `917904654700` | Product Owner approved (+91 79046 54700 → `https://wa.me/917904654700`). Empty hides all WhatsApp links. |
 
 The bundle contains no secrets: Razorpay, SMTP and JWT secrets live only in the backend. The Razorpay `keyId` reaches the browser at payment time from `POST /payments/initiate`.
@@ -40,3 +42,10 @@ The bundle contains no secrets: Razorpay, SMTP and JWT secrets live only in the 
 4. **SMTP** (`SMTP_*`, `EMAIL_FROM`, `CONTACT_TO_EMAIL`) must be set or the backend will not start.
 5. **Razorpay** test keys and webhook secret, plus a publicly reachable `/api/v1/payments/webhook`, are needed before payment can be tested.
 6. **Rate limit**: the default `RATE_LIMIT_MAX=100` per 15 minutes per IP is easily exhausted by one browsing session of this SPA (several API calls per page). Review it for staging.
+
+## Before production publication
+
+- Set `POLICY_EFFECTIVE_DATE` in `src/content/pages.js` to the actual publication date (shown on Privacy, Terms, Shipping, Cancellation and Returns). Do not invent it earlier.
+- Set `BUSINESS.gstin.verified = true` in `src/content/contact.js` only after GST registration is verified.
+- Production build: `VITE_ALLOW_INDEXING=true` and `VITE_SITE_URL=https://arhaviora.com`.
+- The prepaid-refund and cancellation wording (Cancellation page) stays on publication hold until the backend payment corrections (#463) pass Razorpay test-mode acceptance; paid-order cancellation remains disabled in the UI (`PAID_CANCELLATION_ENABLED = false`) until then.
