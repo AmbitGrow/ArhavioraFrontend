@@ -1,8 +1,7 @@
 export const DEFAULT_CART_THUMB = '/assets/images/products/bestseller_1.png';
 
-// The backend cart returns variant ids, quantities and prices but no product
-// name or image. Presentation-only details (never prices or quantities) are
-// remembered per variant when an item is added, so the cart can show them.
+// Prefer current server-side presentation metadata. The local display cache
+// remains a compatibility fallback for older API responses and optional fields.
 export const DISPLAY_STORAGE_KEY = 'arhaviora_cart_display_v1';
 
 const loadDisplay = () => {
@@ -49,9 +48,9 @@ export const toCartView = (cart) => {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       lineTotal: item.lineTotal,
-      title: d.title || 'Product',
-      imageUrl: d.imageUrl || DEFAULT_CART_THUMB,
-      productSlug: d.productSlug || null,
+      title: item.productName || d.title || 'Product',
+      imageUrl: item.imageUrl === undefined ? d.imageUrl || DEFAULT_CART_THUMB : item.imageUrl,
+      productSlug: item.productSlug || d.productSlug || null,
       option: d.option || '',
       category: d.category || '',
       personalization: item.personalizationText || '',

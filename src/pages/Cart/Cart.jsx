@@ -137,12 +137,16 @@ export const Cart = ({
               <li key={item.id} className="cart-item-row">
                 <div className="cart-col-product cart-item-product">
                   <div className="cart-item-media">
-                    <img
-                      src={item.imageUrl}
-                      alt={flatTitle(item.title)}
-                      className="cart-item-thumb"
-                      loading="lazy"
-                    />
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={flatTitle(item.title)}
+                        className="cart-item-thumb"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="cart-item-thumb" role="img" aria-label="No product image available" />
+                    )}
                     <button
                       type="button"
                       className="cart-item-remove"
