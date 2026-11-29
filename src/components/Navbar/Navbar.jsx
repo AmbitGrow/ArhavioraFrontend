@@ -179,6 +179,8 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
             <div className="mobile-sub-links">
               <Link to="/about" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>About Arhaviora</Link>
               <Link to="/shipping" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Shipping Policy</Link>
+              <Link to="/cancellation" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Cancellation Policy</Link>
+              <Link to="/returns" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Returns and Refunds</Link>
               <Link to="/privacy" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Privacy Policy</Link>
               <Link to="/terms" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Terms and Conditions</Link>
             </div>

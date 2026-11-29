@@ -196,6 +196,8 @@ function AppLayout() {
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<ContentPage key="about" page="about" />} />
           <Route path="/shipping" element={<ContentPage key="shipping" page="shipping" />} />
+          <Route path="/cancellation" element={<ContentPage key="cancellation" page="cancellation" />} />
+          <Route path="/returns" element={<ContentPage key="returns" page="returns" />} />
           <Route path="/privacy" element={<ContentPage key="privacy" page="privacy" />} />
           <Route path="/terms" element={<ContentPage key="terms" page="terms" />} />
           <Route path="/admin/*" element={<AdminPortal />} />

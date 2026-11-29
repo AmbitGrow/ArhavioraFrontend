@@ -3,7 +3,7 @@ import { Input } from '../../components/Input/Input';
 import { submitContact } from '../../services/api/contact';
 import { toApiError } from '../../services/api/errors';
 import { E164 } from '../../services/api/addresses';
-import { whatsappUrl } from '../../content/contact';
+import { BUSINESS, whatsappUrl } from '../../content/contact';
 import '../Checkout/Checkout.css';
 import { useSeo } from '../../hooks/useSeo';
 
@@ -86,6 +86,21 @@ export const Contact = () => {
             <a href={whatsapp} target="_blank" rel="noopener noreferrer">Chat with us on WhatsApp</a>
           </p>
         )}
+
+        <address className="checkout-summary-card" style={{ fontStyle: 'normal' }} aria-label="Contact details">
+          <span className="checkout-card-label">{BUSINESS.name}</span>
+          <p className="checkout-delivery-line">{BUSINESS.address}</p>
+          <p className="checkout-delivery-line">
+            Email: <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+          </p>
+          <p className="checkout-delivery-line">
+            Phone: <a href={BUSINESS.phoneHref}>{BUSINESS.phoneDisplay}</a>
+          </p>
+          <p className="checkout-delivery-line">
+            Instagram: <a href={BUSINESS.instagram} target="_blank" rel="noopener noreferrer">@arhaviora</a>
+          </p>
+          <p className="checkout-delivery-line">Grievance contact: {BUSINESS.grievanceContact}</p>
+        </address>
 
         <form className="checkout-summary-card" onSubmit={handleSubmit} noValidate>
           <Input label="Name" value={form.name} onChange={set('name')} error={errors.name} maxLength={LIMITS.name} autoComplete="name" disabled={sending} required />
