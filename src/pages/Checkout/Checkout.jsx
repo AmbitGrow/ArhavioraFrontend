@@ -101,22 +101,24 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
       : resolveBillingAddressId(addresses, address.id);
   const placing = placement.status === 'placing';
   // Ordinary lines carry `available` from the backend; gift-box selections are
-  // judged against the live template (unavailable choice or variant).
+  // purchasable only when the live template confirms every selection.
   const giftBoxItemsAvailable = (summary.giftBoxes || []).every((box) =>
-    box.items.every((item) => describeGiftBoxItem(giftBoxTemplates[box.giftBoxTemplateId], item).available !== false)
+    box.items.every((item) => describeGiftBoxItem(giftBoxTemplates[box.giftBoxTemplateId], item).available === true)
   );
   const allAvailable = summary.items.every((item) => item.available) && giftBoxItemsAvailable;
   const addressLine = [address.line1, address.line2, address.city, address.state, address.postalCode]
     .filter(Boolean)
     .join(', ');
 
-  const handlePlaceOrder = () =>
+  const handlePlaceOrder = () => {
+    if (placing || !allAvailable) return;
     onPlaceOrder({
       cartId,
       shippingAddressId: address.id,
       billingAddressId,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
+  };
 
   return (
     <section className="checkout-summary-panel" aria-labelledby="checkout-summary-heading">
