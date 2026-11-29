@@ -1,139 +1,71 @@
-export const CART_STORAGE_KEY = 'arhaviora_cart_v2';
-export const CART_PRICING_STORAGE_KEY = 'arhaviora_cart_pricing_v2';
 export const DEFAULT_CART_THUMB = '/assets/images/products/bestseller_1.png';
 
-export const normalizeCartItem = (product = {}) => ({
-  id: String(product.id),
-  productId: product.productId != null ? String(product.productId) : String(product.id),
-  title: product.title || '',
-  price: Number(product.price) || 0,
-  quantity: Math.max(1, Number(product.quantity) || 1),
-  color: product.color || product.threadColor || '',
-  name: product.name || product.personalization || '',
-  category: product.category || '',
-  imageUrl: product.imageUrl || DEFAULT_CART_THUMB,
-});
+// The backend cart returns variant ids, quantities and prices but no product
+// name or image. Presentation-only details (never prices or quantities) are
+// remembered per variant when an item is added, so the cart can show them.
+export const DISPLAY_STORAGE_KEY = 'arhaviora_cart_display_v1';
+
+const loadDisplay = () => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DISPLAY_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+export const rememberDisplay = (productVariantId, details) => {
+  try {
+    const all = loadDisplay();
+    all[productVariantId] = {
+      title: details.title || '',
+      imageUrl: details.imageUrl || '',
+      productSlug: details.productSlug || '',
+      option: details.variantLabel || '',
+      category: details.category || '',
+    };
+    localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+export const clearDisplay = () => {
+  try {
+    localStorage.removeItem(DISPLAY_STORAGE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+// Backend cart -> view model. Prices stay as the backend's decimal strings.
+export const toCartView = (cart) => {
+  const display = loadDisplay();
+  const items = (cart?.items || []).map((item) => {
+    const d = display[item.productVariantId] || {};
+    return {
+      id: item.id,
+      productVariantId: item.productVariantId,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      lineTotal: item.lineTotal,
+      title: d.title || 'Product',
+      imageUrl: d.imageUrl || DEFAULT_CART_THUMB,
+      productSlug: d.productSlug || null,
+      option: d.option || '',
+      category: d.category || '',
+      personalization: item.personalizationText || '',
+    };
+  });
+  return {
+    id: cart?.id ?? null,
+    items,
+    giftBoxCount: (cart?.giftBoxes || []).length,
+    itemsSubtotal: cart?.itemsSubtotal ?? '0.00',
+    giftBoxesSubtotal: cart?.giftBoxesSubtotal ?? '0.00',
+    total: cart?.total ?? '0.00',
+  };
+};
 
 export const getCartCount = (items = []) =>
   items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-
-export const getCartSubtotal = (items = []) =>
-  items.reduce(
-    (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
-    0
-  );
-
-export const getCartTotals = (items = [], pricing = {}) => {
-  const subtotal = getCartSubtotal(items);
-  const discount = items.length > 0 ? Number(pricing.discount) || 0 : 0;
-  const shippingFee = Number(pricing.shippingFee) || 0;
-  const shippingLabel =
-    pricing.shippingLabel != null && pricing.shippingLabel !== ''
-      ? pricing.shippingLabel
-      : shippingFee > 0
-        ? shippingFee
-        : 'Free';
-  const total = Math.max(0, subtotal - discount + shippingFee);
-
-  return {
-    subtotal,
-    discount,
-    shippingFee,
-    shippingLabel,
-    total,
-    promoCode: pricing.promoCode || '',
-  };
-};
-
-export const addItemToCart = (items, product) => {
-  const incoming = normalizeCartItem(product);
-  const existing = items.find((item) => item.id === incoming.id);
-
-  if (existing) {
-    return items.map((item) =>
-      item.id === incoming.id
-        ? { ...item, quantity: item.quantity + incoming.quantity }
-        : item
-    );
-  }
-
-  return [...items, incoming];
-};
-
-export const updateCartItemQuantity = (items, productId, quantity) =>
-  items.map((item) =>
-    item.id === productId
-      ? { ...item, quantity: Math.max(1, Number(quantity) || 1) }
-      : item
-  );
-
-export const removeCartItem = (items, productId) =>
-  items.filter((item) => item.id !== productId);
-
-export const loadCartFromStorage = () => {
-  try {
-    const raw = localStorage.getItem(CART_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    return parsed.map(normalizeCartItem);
-  } catch {
-    return null;
-  }
-};
-
-export const saveCartToStorage = (items) => {
-  try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    /* storage unavailable */
-  }
-};
-
-export const loadPricingFromStorage = () => {
-  try {
-    const raw = localStorage.getItem(CART_PRICING_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    return {
-      discount: Number(parsed.discount) || 0,
-      shippingFee: Number(parsed.shippingFee) || 0,
-      shippingLabel: parsed.shippingLabel ?? '',
-      promoCode: parsed.promoCode || '',
-    };
-  } catch {
-    return null;
-  }
-};
-
-export const savePricingToStorage = (pricing) => {
-  try {
-    localStorage.setItem(CART_PRICING_STORAGE_KEY, JSON.stringify(pricing));
-  } catch {
-    /* storage unavailable */
-  }
-};
-
-export const createSeedCartItems = () => {
-  const base = {
-    title: 'Personalized Muslin Baby\nBlanket',
-    price: 1499,
-    quantity: 1,
-    color: 'Blue',
-    name: 'Sophia',
-    category: 'Baby Essentials',
-    imageUrl: DEFAULT_CART_THUMB,
-  };
-
-  return ['cart-1', 'cart-2'].map((id) =>
-    normalizeCartItem({ ...base, id, productId: '1' })
-  );
-};
-
-export const createSeedCartPricing = () => ({
-  discount: 598,
-  shippingFee: 0,
-  shippingLabel: 'Free',
-  promoCode: '',
-});

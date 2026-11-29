@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar/Navbar';
 import { Footer } from './components/Footer/Footer';
 import { Home } from './pages/Home/Home';
@@ -9,43 +9,36 @@ import { Cart } from './pages/Cart/Cart';
 import { Checkout } from './pages/Checkout/Checkout';
 import { useCart } from './hooks/useCart';
 import { useCheckout } from './hooks/useCheckout';
-import { CHECKOUT_STEPS, CHECKOUT_STEP } from './features/checkout/checkoutUtils';
+import { CHECKOUT_STEPS } from './features/checkout/checkoutUtils';
+import { AuthProvider, useAuth } from './features/auth/AuthContext';
+import { Login } from './pages/Auth/Login';
+import { Register } from './pages/Auth/Register';
+import { NotFound } from './pages/NotFound/NotFound';
+import { Wishlist } from './pages/Wishlist/Wishlist';
+import { Account } from './pages/Account/Account';
+import { Orders } from './pages/Orders/Orders';
+import { useWishlist } from './hooks/useWishlist';
+import { PURCHASING_DISABLED_TITLE, PURCHASING_ENABLED } from './config/release';
 
 function AppLayout() {
-  const location = useLocation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { status: authStatus, isAuthenticated } = useAuth();
 
   const {
-    cartItems,
+    cart,
+    loading: cartLoading,
+    error: cartError,
+    busy: cartBusy,
     cartCount,
-    totals,
+    reload: reloadCart,
     addToCart,
     updateQuantity,
     removeItem,
-    applyPromo,
-    clearCart,
   } = useCart();
 
-  const {
-    addresses,
-    selectedAddressId,
-    selectedAddress,
-    currentStep,
-    paymentMethod,
-    placedOrder,
-    selectAddress,
-    deleteAddress,
-    requestAddAddress,
-    requestEditAddress,
-    goToAddressStep,
-    beginNewCheckout,
-    selectPaymentMethod,
-    confirmOrderSummaryStep,
-    canProceedToPayment,
-    copyOrderId,
-  } = useCheckout();
+  const checkout = useCheckout({ onOrderPlaced: reloadCart });
 
-  const [wishlist, setWishlist] = useState(['1', '3']);
   const [notification, setNotification] = useState(null);
 
   const showToast = (message) => {
@@ -53,63 +46,49 @@ function AppLayout() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const handleAddToCart = (product) => {
-    addToCart(product);
-    showToast(`"${product.title}" added to your cart!`);
-  };
+  const { productIds: wishlist, toggle: toggleWishlist } = useWishlist({ onMessage: showToast });
 
-  const handleRemoveItem = (productId) => {
-    removeItem(productId);
-    showToast('Item removed from cart');
-  };
-
-  const handleToggleWishlist = (productId, isAdded) => {
-    setWishlist((prev) =>
-      isAdded ? [...prev, productId] : prev.filter((id) => id !== productId)
-    );
-    showToast(isAdded ? 'Added item to your wishlist!' : 'Removed item from your wishlist');
-  };
-
-  const handleConfirmOrderSummary = () => {
-    const placed = confirmOrderSummaryStep(cartItems, totals);
-    if (placed) {
-      clearCart();
+  // Resolves true when the backend accepted the item. Only variant-backed lines
+  // (from the product page) can be added, and only by a signed-in user.
+  const handleAddToCart = async (product) => {
+    if (!product?.productVariantId) return false;
+    if (!isAuthenticated) {
+      showToast('Please sign in to add items to your cart.');
+      navigate('/login', { state: { from: location.pathname } });
+      return false;
     }
+    const result = await addToCart(product);
+    showToast(result.ok ? `"${product.title}" added to your cart!` : result.error.message);
+    return result.ok;
   };
 
-  const handleCopyOrderId = async () => {
-    const ok = await copyOrderId();
-    showToast(ok ? 'Order ID copied' : 'Could not copy Order ID');
+  const handleUpdateQuantity = async (cartItemId, quantity) => {
+    const result = await updateQuantity(cartItemId, quantity);
+    if (!result.ok) showToast(result.error.message);
   };
 
-  const handleDownloadInvoice = () => {
-    showToast('Invoice download coming soon');
+  const handleRemoveItem = async (cartItemId) => {
+    const result = await removeItem(cartItemId);
+    showToast(result.ok ? 'Item removed from cart' : result.error.message);
   };
 
-  const handleContinueShopping = () => {
-    beginNewCheckout();
-    navigate('/shop');
-  };
-
-  const handleTrackOrder = () => {
-    showToast('Order tracking coming soon');
-  };
+  const handleToggleWishlist = (productId, isAdded) => toggleWishlist(productId, isAdded);
 
   const handleProceedToCheckout = () => {
-    goToAddressStep();
+    if (!PURCHASING_ENABLED) {
+      showToast(`${PURCHASING_DISABLED_TITLE}.`);
+      return;
+    }
+    checkout.goToAddressStep();
     navigate('/checkout');
   };
-
-  const hideFooter =
-    location.pathname === '/checkout' &&
-    (currentStep === CHECKOUT_STEP.ORDER_SUMMARY ||
-      currentStep === CHECKOUT_STEP.CONFIRMATION);
 
   return (
     <div className="app-container">
       {notification && (
         <div
           className="app-toast"
+          role="status"
           style={{
             position: 'fixed',
             bottom: '24px',
@@ -139,31 +118,36 @@ function AppLayout() {
         <Routes>
           <Route
             path="/"
-            element={<Home onAddToCart={handleAddToCart} onToggleWishlist={handleToggleWishlist} wishlist={wishlist} />}
+            element={<Home onToggleWishlist={handleToggleWishlist} wishlist={wishlist} />}
           />
           <Route
             path="/shop"
+            element={<Shop onToggleWishlist={handleToggleWishlist} wishlist={wishlist} />}
+          />
+          <Route
+            path="/product/:slug"
             element={
-              <Shop
+              <ProductDetails
                 onAddToCart={handleAddToCart}
                 onToggleWishlist={handleToggleWishlist}
                 wishlist={wishlist}
               />
             }
           />
-          <Route 
-            path="/product/:id" 
-            element={<ProductDetails onAddToCart={handleAddToCart} onToggleWishlist={handleToggleWishlist} wishlist={wishlist} />} 
-          />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
           <Route
             path="/cart"
             element={
               <Cart
-                cartItems={cartItems}
-                totals={totals}
-                onUpdateQuantity={updateQuantity}
+                authStatus={authStatus}
+                cart={cart}
+                loading={cartLoading}
+                error={cartError}
+                busy={cartBusy}
+                onReload={reloadCart}
+                onUpdateQuantity={handleUpdateQuantity}
                 onRemoveItem={handleRemoveItem}
-                onApplyPromo={applyPromo}
                 onProceedToCheckout={handleProceedToCheckout}
               />
             }
@@ -173,42 +157,47 @@ function AppLayout() {
             element={
               <Checkout
                 steps={CHECKOUT_STEPS}
-                activeStep={currentStep || CHECKOUT_STEP.ADDRESS}
-                addresses={addresses}
-                selectedAddressId={selectedAddressId}
-                selectedAddress={selectedAddress}
-                paymentMethod={paymentMethod}
-                cartItems={cartItems}
-                totals={totals}
-                placedOrder={placedOrder}
-                onSelectAddress={selectAddress}
-                onDeleteAddress={deleteAddress}
-                onRequestAddAddress={requestAddAddress}
-                onRequestEditAddress={requestEditAddress}
-                onSelectPaymentMethod={selectPaymentMethod}
-                onGoToAddressStep={goToAddressStep}
-                onConfirmOrderSummary={handleConfirmOrderSummary}
-                canProceedToPayment={canProceedToPayment(cartItems)}
-                onCopyOrderId={handleCopyOrderId}
-                onDownloadInvoice={handleDownloadInvoice}
-                onContinueShopping={handleContinueShopping}
-                onTrackOrder={handleTrackOrder}
-                onBeginNewCheckout={beginNewCheckout}
+                activeStep={checkout.currentStep}
+                authStatus={authStatus}
+                cart={cart}
+                cartLoading={cartLoading}
+                cartError={cartError}
+                onReloadCart={reloadCart}
+                selectedAddressId={checkout.selectedAddressId}
+                selectedAddress={checkout.selectedAddress}
+                onSelectAddress={checkout.selectAddress}
+                onAddressesLoaded={checkout.handleAddressesLoaded}
+                onContinue={checkout.goToSummaryStep}
+                onChangeAddress={checkout.goToAddressStep}
+                addresses={checkout.addresses}
+                placement={checkout.placement}
+                placedOrder={checkout.placedOrder}
+                pendingAttempt={checkout.pendingAttempt}
+                onPlaceOrder={checkout.placeOrder}
+                onRetryPendingAttempt={checkout.retryPendingAttempt}
+                onFinish={checkout.finishOrder}
               />
             }
           />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:id" element={<Orders />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
 
-      {hideFooter ? null : <Footer />}
+      <Footer />
     </div>
   );
 }
 
 function App() {
   return (
-    <Router>
-      <AppLayout />
+    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <AuthProvider>
+        <AppLayout />
+      </AuthProvider>
     </Router>
   );
 }

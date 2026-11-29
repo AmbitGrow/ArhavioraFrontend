@@ -1,25 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/Icons/Icons';
-import { formatINR, formatItemPrice, formatCartTitle, flatTitle } from '../../utils/currency';
+import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
+import { formatMoney, formatCartTitle, flatTitle } from '../../utils/currency';
+import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../../config/release';
 import './Cart.css';
 
 export const Cart = ({
-  cartItems = [],
-  totals = {},
+  authStatus,
+  cart,
+  loading = false,
+  error = null,
+  busy = false,
+  onReload,
   onUpdateQuantity,
   onRemoveItem,
-  onApplyPromo,
   onProceedToCheckout,
 }) => {
   const navigate = useNavigate();
-  const [promoCode, setPromoCode] = useState(totals.promoCode || '');
-
-  useEffect(() => {
-    setPromoCode(totals.promoCode || '');
-  }, [totals.promoCode]);
-
   const handleProceedToCheckout = () => {
+    if (!PURCHASING_ENABLED) return;
     if (onProceedToCheckout) {
       onProceedToCheckout();
       return;
@@ -27,28 +27,52 @@ export const Cart = ({
     navigate('/checkout');
   };
 
-  const {
-    subtotal = 0,
-    discount = 0,
-    shippingLabel = 'Free',
-    total = 0,
-  } = totals;
+  const cartItems = cart?.items || [];
 
-  const handleApplyPromo = (e) => {
-    e.preventDefault();
-    onApplyPromo?.(promoCode.trim());
-  };
+  const breadcrumb = (
+    <nav className="cart-breadcrumb" aria-label="breadcrumb">
+      <Link to="/" className="cart-bc-link">Home</Link>
+      <ChevronRightIcon size={14} className="cart-bc-chevron" />
+      <Link to="/shop" className="cart-bc-link">Shop</Link>
+      <ChevronRightIcon size={14} className="cart-bc-chevron" />
+      <span className="cart-bc-active">Cart</span>
+    </nav>
+  );
 
+  const stateView = (node) => (
+    <div className="cart-page">
+      {breadcrumb}
+      <div className="status-page">{node}</div>
+      <div className="cart-footer-separator" />
+    </div>
+  );
+
+  if (authStatus === 'loading') return stateView(<StatusPanel>Loading…</StatusPanel>);
+  if (authStatus !== 'authenticated') {
+    return stateView(
+      <StatusPanel
+        title="Sign in to view your cart"
+        actions={[
+          { label: 'Sign in', to: '/login', state: { from: '/cart' } },
+          { label: 'Continue Shopping', to: '/shop', outline: true },
+        ]}
+      >
+        Your cart is saved to your account.
+      </StatusPanel>
+    );
+  }
+  if (loading && !cart) return stateView(<StatusPanel>Loading your cart…</StatusPanel>);
+  if (error && !cart) {
+    return stateView(
+      <StatusPanel role="alert" title="We couldn't load your cart" actions={[{ label: 'Try again', onClick: onReload }]}>
+        {error.message}
+      </StatusPanel>
+    );
+  }
   if (cartItems.length === 0) {
     return (
       <div className="cart-page">
-        <nav className="cart-breadcrumb" aria-label="breadcrumb">
-          <Link to="/" className="cart-bc-link">Home</Link>
-          <ChevronRightIcon size={14} className="cart-bc-chevron" />
-          <Link to="/shop" className="cart-bc-link">Shop</Link>
-          <ChevronRightIcon size={14} className="cart-bc-chevron" />
-          <span className="cart-bc-active">Cart</span>
-        </nav>
+        {breadcrumb}
         <div className="cart-empty">
           <p className="cart-empty-text">Your cart is empty.</p>
           <Link to="/shop" className="cart-empty-cta">Continue Shopping</Link>
@@ -60,7 +84,7 @@ export const Cart = ({
 
   const firstItem = cartItems[0];
   const categoryLabel = firstItem?.category;
-  const productHref = `/product/${firstItem?.productId || firstItem?.id}`;
+  const productHref = firstItem?.productSlug ? `/product/${firstItem.productSlug}` : '/shop';
 
   return (
     <div className="cart-page">
@@ -113,6 +137,7 @@ export const Cart = ({
                     <button
                       type="button"
                       className="cart-item-remove"
+                      disabled={busy}
                       onClick={() => onRemoveItem?.(item.id)}
                     >
                       <img src="/assets/icons/trash.svg" alt="" width={12} height={12} />
@@ -122,14 +147,14 @@ export const Cart = ({
 
                   <div className="cart-item-info">
                     <p className="cart-item-title">{formatCartTitle(item.title)}</p>
-                    {item.color ? (
+                    {item.option ? (
                       <p className="cart-item-meta cart-item-meta-color">
-                        Color : <span>{item.color}</span>
+                        Option : <span>{item.option}</span>
                       </p>
                     ) : null}
-                    {item.name ? (
+                    {item.personalization ? (
                       <p className="cart-item-meta cart-item-meta-personalization">
-                        Personalization : <span>{item.name}</span>
+                        Personalization : <span>{item.personalization}</span>
                       </p>
                     ) : null}
                   </div>
@@ -145,7 +170,7 @@ export const Cart = ({
                       type="button"
                       className="cart-qty-btn"
                       aria-label="Decrease quantity"
-                      disabled={item.quantity <= 1}
+                      disabled={busy || item.quantity <= 1}
                       onClick={() =>
                         onUpdateQuantity?.(item.id, Math.max(1, item.quantity - 1))
                       }
@@ -159,6 +184,7 @@ export const Cart = ({
                       type="button"
                       className="cart-qty-btn"
                       aria-label="Increase quantity"
+                      disabled={busy}
                       onClick={() => onUpdateQuantity?.(item.id, item.quantity + 1)}
                     >
                       +
@@ -167,7 +193,7 @@ export const Cart = ({
                 </div>
 
                 <div className="cart-col-price">
-                  <span className="cart-item-price">{formatItemPrice(item.price)}</span>
+                  <span className="cart-item-price">{formatMoney(item.unitPrice)}</span>
                 </div>
               </li>
             ))}
@@ -178,72 +204,48 @@ export const Cart = ({
           <div className="cart-summary-card">
             <h2 className="cart-summary-title">Order Summary</h2>
 
-            <form className="cart-promo-form" onSubmit={handleApplyPromo}>
-              <label className="cart-promo-label" htmlFor="cart-promo">
-                Discount code / Promo code
-              </label>
-              <input
-                id="cart-promo"
-                className="cart-promo-input"
-                type="text"
-                name="promoCode"
-                placeholder="Code"
-                autoComplete="off"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value)}
-              />
-            </form>
-
             <div className="cart-summary-rows">
               <div className="cart-summary-row">
                 <span>Subtotal</span>
-                <span>{formatINR(subtotal)}</span>
+                <span>{formatMoney(cart.itemsSubtotal)}</span>
               </div>
-              <div className="cart-summary-row cart-summary-row-muted">
-                <span>Shipping</span>
-                <span className="cart-shipping-free">
-                  {typeof shippingLabel === 'number'
-                    ? formatINR(shippingLabel)
-                    : shippingLabel}
-                </span>
-              </div>
-              {discount > 0 ? (
-                <div className="cart-summary-row cart-summary-row-muted">
-                  <span>Discount</span>
-                  <span className="cart-discount">-{formatINR(discount)}</span>
+              {cart.giftBoxCount > 0 && (
+                <div className="cart-summary-row">
+                  <span>Gift boxes</span>
+                  <span>{formatMoney(cart.giftBoxesSubtotal)}</span>
                 </div>
-              ) : null}
+              )}
               <div className="cart-summary-row cart-summary-total">
                 <span>Total</span>
-                <span className="cart-total-value">{formatINR(total)}</span>
+                <span className="cart-total-value">{formatMoney(cart.total)}</span>
               </div>
             </div>
 
-            <button
-              type="button"
-              className="cart-checkout-btn"
-              onClick={handleProceedToCheckout}
-            >
-              PROCEED TO CHECKOUT
-            </button>
+            <p role="note" style={{ fontSize: 13, color: '#7A7770', margin: '0 0 12px' }}>
+              Shipping and the final total are confirmed at checkout.
+            </p>
+
+            {PURCHASING_ENABLED ? (
+              <button
+                type="button"
+                className="cart-checkout-btn"
+                disabled={busy}
+                onClick={handleProceedToCheckout}
+              >
+                PROCEED TO CHECKOUT
+              </button>
+            ) : (
+              <>
+                <button type="button" className="cart-checkout-btn" disabled aria-describedby="cart-ordering-soon">
+                  ORDERING COMING SOON
+                </button>
+                <p id="cart-ordering-soon" role="status" style={{ fontSize: 13, color: '#7A7770', margin: '12px 0 0' }}>
+                  {PURCHASING_DISABLED_MESSAGE}
+                </p>
+              </>
+            )}
           </div>
 
-          <div className="cart-secure-card">
-            <h3 className="cart-secure-title">100% Secure Checkout</h3>
-            <p className="cart-secure-text">
-              Your payment information is safe with us. We use industry-standard encryption.
-            </p>
-            <div className="cart-secure-badges">
-              <span className="cart-secure-badge">
-                <img src="/assets/icons/SSL_lock.svg" alt="" width={14} height={14} />
-                SSL SECURIED
-              </span>
-              <span className="cart-secure-badge">
-                <img src="/assets/icons/safe-paymet.svg" alt="" width={14} height={14} />
-                SAFE PAYMENTS
-              </span>
-            </div>
-          </div>
         </aside>
       </div>
 

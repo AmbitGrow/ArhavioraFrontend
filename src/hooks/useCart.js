@@ -1,86 +1,79 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  addItemToCart,
-  createSeedCartItems,
-  createSeedCartPricing,
-  getCartCount,
-  getCartTotals,
-  loadCartFromStorage,
-  loadPricingFromStorage,
-  removeCartItem,
-  saveCartToStorage,
-  savePricingToStorage,
-  updateCartItemQuantity,
-} from '../features/cart/cartUtils';
+import { useAuth } from '../features/auth/AuthContext';
+import * as cartApi from '../services/api/cart';
+import { toApiError } from '../services/api/errors';
+import { clearDisplay, getCartCount, rememberDisplay, toCartView } from '../features/cart/cartUtils';
 
+// Backend cart (authenticated). Every mutation resolves to the full backend cart,
+// which is the single source of truth for items, prices and totals.
 export const useCart = () => {
-  const [cartItems, setCartItems] = useState(() => {
-    const stored = loadCartFromStorage();
-    return stored !== null ? stored : createSeedCartItems();
-  });
+  const { status, isAuthenticated } = useAuth();
+  const [cart, setCart] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const [pricing, setPricing] = useState(() => {
-    const stored = loadPricingFromStorage();
-    return stored || createSeedCartPricing();
-  });
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return cartApi
+      .getCart()
+      .then((data) => setCart(toCartView(data.cart)))
+      .catch((e) => setError(toApiError(e)))
+      .finally(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
-    saveCartToStorage(cartItems);
-  }, [cartItems]);
+    if (status === 'loading') return;
+    if (!isAuthenticated) {
+      setCart(null);
+      setError(null);
+      setLoading(false);
+      clearDisplay();
+      return;
+    }
+    load();
+  }, [status, isAuthenticated, load]);
 
-  useEffect(() => {
-    savePricingToStorage(pricing);
-  }, [pricing]);
-
-  const addToCart = useCallback((product) => {
-    setCartItems((prev) => addItemToCart(prev, product));
+  // Runs a mutation; returns { ok, error }.
+  const mutate = useCallback(async (request, onDone) => {
+    setBusy(true);
+    try {
+      const data = await request();
+      setCart(toCartView(data.cart));
+      onDone?.();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: toApiError(e) };
+    } finally {
+      setBusy(false);
+    }
   }, []);
 
-  const updateQuantity = useCallback((productId, quantity) => {
-    setCartItems((prev) => updateCartItemQuantity(prev, productId, quantity));
-  }, []);
-
-  const removeItem = useCallback((productId) => {
-    setCartItems((prev) => removeCartItem(prev, productId));
-  }, []);
-
-  const clearCart = useCallback(() => {
-    setCartItems([]);
-    setPricing({
-      discount: 0,
-      shippingFee: 0,
-      shippingLabel: 'Free',
-      promoCode: '',
-    });
-  }, []);
-
-  const setCartPricing = useCallback((next) => {
-    setPricing((prev) => ({ ...prev, ...next }));
-  }, []);
-
-  const applyPromo = useCallback((code) => {
-    const promoCode = String(code || '').trim();
-    setPricing((prev) => ({ ...prev, promoCode }));
-  }, []);
-
-  const cartCount = useMemo(() => getCartCount(cartItems), [cartItems]);
-  const totals = useMemo(
-    () => getCartTotals(cartItems, pricing),
-    [cartItems, pricing]
+  const addToCart = useCallback(
+    (product) =>
+      mutate(
+        () =>
+          cartApi.addCartItem({
+            productVariantId: product.productVariantId,
+            quantity: product.quantity,
+            personalizationText: product.personalizationText,
+          }),
+        () => rememberDisplay(product.productVariantId, product)
+      ),
+    [mutate]
   );
 
-  return {
-    cartItems,
-    cartCount,
-    pricing,
-    totals,
-    addToCart,
-    updateQuantity,
-    removeItem,
-    clearCart,
-    setCartPricing,
-    applyPromo,
-  };
+  const updateQuantity = useCallback(
+    (cartItemId, quantity) => mutate(() => cartApi.updateCartItem(cartItemId, quantity)),
+    [mutate]
+  );
+  const removeItem = useCallback((cartItemId) => mutate(() => cartApi.removeCartItem(cartItemId)), [mutate]);
+  const clearCart = useCallback(() => mutate(() => cartApi.clearCart()), [mutate]);
+
+  const cartCount = useMemo(() => getCartCount(cart?.items), [cart]);
+
+  return { cart, loading, error, busy, cartCount, reload: load, addToCart, updateQuantity, removeItem, clearCart };
 };
 
 export default useCart;

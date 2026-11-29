@@ -1,95 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
+import { AddressManager } from '../../components/AddressManager/AddressManager';
+import { useAsync } from '../../hooks/useAsync';
+import { getCheckoutSummary } from '../../services/api/checkout';
+import { PaymentPanel } from '../../components/PaymentPanel/PaymentPanel';
+import { describeCheckoutError, resolveBillingAddressId } from '../../features/checkout/orderFlow';
+import { Input } from '../../components/Input/Input';
+import { formatMoney } from '../../utils/currency';
+import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
 import {
-  CHECKOUT_STEP,
-  PAYMENT_OPTIONS,
-  getPaymentMethodOption,
-} from '../../features/checkout/checkoutUtils';
-import { getAddressCardDisplay, formatDeliveryAddressSummary } from '../../features/checkout/addressUtils';
-import { formatINR, formatItemPrice, formatCartTitle, flatTitle } from '../../utils/currency';
+  PURCHASING_DISABLED_MESSAGE,
+  PURCHASING_DISABLED_TITLE,
+  PURCHASING_ENABLED,
+} from '../../config/release';
 import './Checkout.css';
-
-const AddressCard = ({
-  address,
-  isSelected,
-  onSelect,
-  onEdit,
-  onDelete,
-}) => {
-  const display = getAddressCardDisplay(address);
-
-  return (
-    <article
-      className={`checkout-address-card ${isSelected ? 'is-selected' : ''}`}
-      onClick={() => onSelect(address.id)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onSelect(address.id);
-        }
-      }}
-      role="radio"
-      aria-checked={isSelected}
-      tabIndex={0}
-    >
-      <div className="checkout-address-card-row">
-        <div className="checkout-address-radio-wrap">
-          {isSelected ? (
-            <img
-              src="/assets/icons/radio.svg"
-              alt=""
-              className="checkout-address-radio"
-              width={24}
-              height={24}
-            />
-          ) : (
-            <span className="checkout-address-radio checkout-address-radio-empty" aria-hidden="true" />
-          )}
-        </div>
-
-        <div className="checkout-address-content">
-          <div className="checkout-address-card-top">
-            <div className="checkout-address-name-row">
-              <span className="checkout-address-name">{display.fullName}</span>
-              <span className="checkout-address-badge">{display.label}</span>
-            </div>
-          </div>
-
-          {display.streetLine ? (
-            <p className="checkout-address-line">{display.streetLine}</p>
-          ) : null}
-          {display.phone ? (
-            <p className="checkout-address-phone">{display.phone}</p>
-          ) : null}
-        </div>
-
-        <div className="checkout-address-actions">
-          <button
-            type="button"
-            className="checkout-address-action-btn"
-            aria-label={`Edit ${display.label} address`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onEdit(address.id);
-            }}
-          >
-            <img src="/assets/icons/address-edit.svg" alt="" width={18} height={18} />
-          </button>
-          <button
-            type="button"
-            className="checkout-address-action-btn"
-            aria-label={`Delete ${display.label} address`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onDelete(address.id);
-            }}
-          >
-            <img src="/assets/icons/close.svg" alt="" width={18} height={18} />
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-};
 
 const CheckoutStepper = ({ steps, activeStep = 1 }) => (
   <nav className="checkout-stepper" aria-label="Checkout progress">
@@ -127,410 +52,220 @@ const CheckoutStepper = ({ steps, activeStep = 1 }) => (
   </nav>
 );
 
-const AddressStep = ({
-  addresses,
-  selectedAddressId,
-  onSelectAddress,
-  onDeleteAddress,
-  onRequestAddAddress,
-  onRequestEditAddress,
-}) => (
-  <section className="checkout-address-panel" aria-labelledby="checkout-address-heading">
-    <h1 id="checkout-address-heading" className="checkout-address-heading">
-      Select Address
-    </h1>
+const UNAVAILABLE_TEXT = {
+  inactive_product: 'No longer available',
+  inactive_variant: 'No longer available',
+  variant_unavailable: 'No longer available',
+  inventory_unavailable: 'Out of stock',
+  insufficient_stock: 'Not enough stock',
+};
 
-    <div className="checkout-address-list" role="radiogroup" aria-label="Saved addresses">
-      {addresses.map((address) => (
-        <AddressCard
-          key={address.id}
-          address={address}
-          isSelected={selectedAddressId === address.id}
-          onSelect={onSelectAddress}
-          onEdit={onRequestEditAddress}
-          onDelete={onDeleteAddress}
-        />
-      ))}
-    </div>
+const hasAmount = (value) => Number(value) > 0;
 
-    <div className="checkout-add-address-wrap">
-      <div className="checkout-add-address-line">
-        <button
-          type="button"
-          className="checkout-add-address-btn"
-          onClick={onRequestAddAddress}
-          aria-label="Add New Address"
-        >
-          <img
-            src="/assets/icons/add-address-plus-circle.svg"
-            alt=""
-            width={22}
-            height={22}
-          />
-        </button>
-      </div>
-      <span className="checkout-add-address-label">Add New Address</span>
-    </div>
-  </section>
-);
+const addressOptionLabel = (a) =>
+  [a.label || a.fullName, [a.line1, a.city].filter(Boolean).join(', ')].filter(Boolean).join(' — ');
 
-const OrderItemsList = ({ items = [] }) => (
-  <ul className="checkout-item-list">
-    {items.map((item, index) => (
-      <li
-        key={item.id}
-        className={`checkout-item-row ${index < items.length - 1 ? 'has-divider' : ''}`}
+// Backend-authoritative summary for the real cart and the chosen shipping
+// address, plus the "Place order" action (POST /checkout via onPlaceOrder).
+const SummaryStep = ({ cartId, address, addresses, placement, onPlaceOrder, onChangeAddress }) => {
+  const [billingChoice, setBillingChoice] = useState(null);
+  const [notes, setNotes] = useState('');
+  const state = useAsync(
+    () => getCheckoutSummary({ cartId, shippingAddressId: address.id }),
+    [cartId, address.id]
+  );
+
+  if (state.loading) return <StatusPanel>Loading your order summary…</StatusPanel>;
+  if (state.error) {
+    return (
+      <StatusPanel
+        role="alert"
+        title="We couldn't load your order summary"
+        actions={[
+          { label: 'Try again', onClick: state.reload },
+          { label: 'Change address', onClick: onChangeAddress, outline: true },
+        ]}
       >
-        <div className="checkout-item-media">
-          <img
-            src={item.imageUrl}
-            alt={flatTitle(item.title)}
-            className="checkout-item-thumb"
-            loading="lazy"
-          />
-        </div>
-        <div className="checkout-item-content">
-          <p className="checkout-item-title">{formatCartTitle(item.title)}</p>
-          {item.color ? (
-            <p className="checkout-item-meta checkout-item-meta-color">
-              Color : <span>{item.color}</span>
-            </p>
-          ) : null}
-          {item.name ? (
-            <p className="checkout-item-meta checkout-item-meta-personalization">
-              Personalization : <span>{item.name}</span>
-            </p>
-          ) : null}
-        </div>
-        <div className="checkout-item-qty-price">
-          <span className="checkout-item-qty">Qty : {item.quantity}</span>
-          <span className="checkout-item-price">{formatItemPrice(item.price)}</span>
-        </div>
-      </li>
-    ))}
-  </ul>
-);
+        {state.error.message}
+      </StatusPanel>
+    );
+  }
 
-const OrderSummaryStep = ({
-  selectedAddress,
-  paymentMethod,
-  cartItems = [],
-  totals = {},
-  onSelectPaymentMethod,
-  onGoToAddressStep,
-  onConfirmOrderSummary,
-  canProceedToPayment,
-}) => {
-  const {
-    subtotal = 0,
-    discount = 0,
-    shippingLabel = 'Free',
-    total = 0,
-  } = totals;
+  const summary = state.data;
+  const billingAddressId =
+    billingChoice && addresses.some((a) => a.id === billingChoice)
+      ? billingChoice
+      : resolveBillingAddressId(addresses, address.id);
+  const placing = placement.status === 'placing';
+  const allAvailable = summary.items.every((item) => item.available);
+  const addressLine = [address.line1, address.line2, address.city, address.state, address.postalCode]
+    .filter(Boolean)
+    .join(', ');
 
-  const display = selectedAddress ? getAddressCardDisplay(selectedAddress) : null;
-  const addressSummary = selectedAddress
-    ? formatDeliveryAddressSummary(selectedAddress)
-    : '';
+  const handlePlaceOrder = () =>
+    onPlaceOrder({
+      cartId,
+      shippingAddressId: address.id,
+      billingAddressId,
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    });
 
   return (
     <section className="checkout-summary-panel" aria-labelledby="checkout-summary-heading">
-      <h1 id="checkout-summary-heading" className="checkout-summary-heading">
-        Order Summary
-      </h1>
+      <h1 id="checkout-summary-heading" className="checkout-summary-heading">Order Summary</h1>
 
       <div className="checkout-summary-card checkout-delivery-card">
         <div className="checkout-delivery-header">
           <span className="checkout-card-label">Delivery Address</span>
-          <button
-            type="button"
-            className="checkout-delivery-edit-btn"
-            onClick={onGoToAddressStep}
-            aria-label="Edit delivery address"
-          >
+          <button type="button" className="checkout-delivery-edit-btn" onClick={onChangeAddress} aria-label="Change delivery address">
             <img src="/assets/icons/address-edit.svg" alt="" width={18} height={18} />
           </button>
         </div>
-        {display ? (
-          <div className="checkout-delivery-body">
-            <p className="checkout-delivery-name">{display.fullName}</p>
-            {display.phone ? (
-              <p className="checkout-delivery-line">{display.phone}</p>
-            ) : null}
-            {addressSummary ? (
-              <p className="checkout-delivery-line">{addressSummary}</p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="checkout-summary-card checkout-payment-card">
-        <span className="checkout-card-label">Select Payment Method</span>
-        <div className="checkout-payment-options" role="radiogroup" aria-label="Payment method">
-          {PAYMENT_OPTIONS.map((option) => {
-            const isSelected = paymentMethod === option.id;
-
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={isSelected}
-                className={`checkout-payment-option ${isSelected ? 'is-selected' : ''}`}
-                onClick={() => onSelectPaymentMethod(option.id)}
-              >
-                {isSelected ? (
-                  <span className="checkout-payment-radio" aria-hidden="true" />
-                ) : null}
-                <img
-                  src={isSelected ? option.iconSelected : option.icon}
-                  alt=""
-                  className={`checkout-payment-icon checkout-payment-icon--${option.id}`}
-                  width={14}
-                  height={14}
-                />
-                <span className="checkout-payment-label">{option.label}</span>
-              </button>
-            );
-          })}
+        <div className="checkout-delivery-body">
+          <p className="checkout-delivery-name">{address.fullName}</p>
+          {address.phone && <p className="checkout-delivery-line">{address.phone}</p>}
+          <p className="checkout-delivery-line">{addressLine}</p>
         </div>
       </div>
 
+      <div className="checkout-summary-card">
+        <div className="input-field-group">
+          <label className="input-field-label" htmlFor="checkout-billing">Billing address</label>
+          <div className="input-field-wrapper">
+            <select
+              id="checkout-billing"
+              className="input-native-control"
+              value={billingAddressId}
+              onChange={(e) => setBillingChoice(e.target.value)}
+              disabled={placing}
+            >
+              {addresses.map((a) => (
+                <option key={a.id} value={a.id}>{addressOptionLabel(a)}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <Input
+          label="Order notes (optional)"
+          value={notes}
+          maxLength={500}
+          onChange={(e) => setNotes(e.target.value)}
+          disabled={placing}
+        />
+      </div>
+
       <div className="checkout-summary-card checkout-items-card">
-        <OrderItemsList items={cartItems} />
+        <ul className="checkout-item-list">
+          {summary.items.map((item, index) => (
+            <li key={item.id} className={`checkout-item-row ${index < summary.items.length - 1 ? 'has-divider' : ''}`}>
+              <div className="checkout-item-content">
+                <p className="checkout-item-title">{item.productNameSnapshot}</p>
+                {!item.available && (
+                  <p className="checkout-item-meta" role="alert">
+                    {UNAVAILABLE_TEXT[item.reason] || 'Unavailable'}
+                  </p>
+                )}
+              </div>
+              <div className="checkout-item-qty-price">
+                <span className="checkout-item-qty">Qty : {item.quantity}</span>
+                <span className="checkout-item-price">{formatMoney(item.lineTotal)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {summary.giftBoxes?.length > 0 && (
+          <p className="checkout-item-meta">Includes {summary.giftBoxes.length} gift box{summary.giftBoxes.length > 1 ? 'es' : ''}.</p>
+        )}
       </div>
 
       <div className="checkout-summary-card checkout-totals-card">
         <div className="checkout-totals-rows">
           <div className="checkout-totals-row checkout-totals-subtotal">
             <span>Subtotal</span>
-            <span>{formatINR(subtotal)}</span>
+            <span>{formatMoney(summary.subtotal)}</span>
           </div>
           <div className="checkout-totals-row">
             <span>Shipping</span>
-            <span className="checkout-shipping-free">{shippingLabel}</span>
+            <span>{hasAmount(summary.shippingFee) ? formatMoney(summary.shippingFee) : 'Free'}</span>
           </div>
-          {discount > 0 ? (
+          {hasAmount(summary.taxAmount) && (
+            <div className="checkout-totals-row">
+              <span>Tax</span>
+              <span>{formatMoney(summary.taxAmount)}</span>
+            </div>
+          )}
+          {hasAmount(summary.discountAmount) && (
             <div className="checkout-totals-row">
               <span>Discount</span>
-              <span className="checkout-discount-value">-{formatINR(discount)}</span>
+              <span className="checkout-discount-value">-{formatMoney(summary.discountAmount)}</span>
             </div>
-          ) : null}
+          )}
         </div>
         <div className="checkout-totals-row checkout-totals-final">
           <span>Total</span>
-          <span className="checkout-total-value">{formatINR(total)}</span>
+          <span className="checkout-total-value">{formatMoney(summary.totalAmount)}</span>
         </div>
+
+        {placement.status === 'error' && (
+          <p className="checkout-payment-unavailable" role="alert" style={{ marginTop: 12, fontSize: 13, color: '#9A3644' }}>
+            {describeCheckoutError(placement.error)}
+          </p>
+        )}
+
         <button
           type="button"
           className="checkout-continue-btn"
-          disabled={!canProceedToPayment}
-          onClick={onConfirmOrderSummary}
+          disabled={placing || !allAvailable}
+          onClick={handlePlaceOrder}
         >
-          CONTINUE TO PAYMENT
+          {placing ? 'PLACING ORDER…' : placement.status === 'error' ? 'TRY AGAIN' : 'PLACE ORDER'}
         </button>
+        {!allAvailable && (
+          <p className="checkout-payment-unavailable" role="status" style={{ marginTop: 12, fontSize: 13, color: '#7A7770' }}>
+            Some items are unavailable. Please update your cart to continue.
+          </p>
+        )}
       </div>
     </section>
   );
 };
 
-const ConfirmationStep = ({
-  placedOrder,
-  onCopyOrderId,
-  onDownloadInvoice,
-  onContinueShopping,
-  onTrackOrder,
-  onBeginNewCheckout,
-}) => {
-  if (!placedOrder) {
-    return (
-      <section className="checkout-confirm-panel">
-        <p className="checkout-confirm-empty">No order found. Please complete checkout again.</p>
-        {onBeginNewCheckout ? (
-          <div className="checkout-confirm-actions">
-            <button
-              type="button"
-              className="checkout-confirm-btn checkout-confirm-btn-primary"
-              onClick={onBeginNewCheckout}
-            >
-              Back to Address
-            </button>
-          </div>
-        ) : null}
-      </section>
-    );
-  }
-
-  const {
-    orderId,
-    orderDate,
-    customerName,
-    phone,
-    addressLabel,
-    addressLine,
-    items = [],
-    totals = {},
-    paymentMethod,
-    paymentLabel,
-  } = placedOrder;
-
-  const {
-    subtotal = 0,
-    discount = 0,
-    shippingLabel = 'Free',
-    total = 0,
-  } = totals;
-
-  const paymentOption = getPaymentMethodOption(paymentMethod);
-  const labelDisplay = addressLabel
-    ? addressLabel.charAt(0) + addressLabel.slice(1).toLowerCase()
-    : 'Home';
+// Shown only after the backend has returned a real order. Payment is taken
+// with PaymentPanel and is confirmed only when the backend reports it.
+const PlacedOrder = ({ order, onFinish }) => {
+  const [paid, setPaid] = useState(false);
+  const statusLabel = paid
+    ? 'Paid'
+    : order.status === 'PENDING_PAYMENT'
+      ? 'Awaiting payment'
+      : order.status || 'Created';
 
   return (
-    <section className="checkout-confirm-panel" aria-labelledby="checkout-confirm-heading">
-      <div className="checkout-confirm-success">
-        <img
-          src="/assets/icons/verified_icon.svg"
-          alt=""
-          className="checkout-confirm-success-icon"
-          width={72}
-          height={72}
-        />
-        <h1 id="checkout-confirm-heading" className="checkout-confirm-heading">
-          Thank you, {customerName || 'there'} !
-        </h1>
-        <p className="checkout-confirm-subtext">Your order has been placed successfully.</p>
-      </div>
+    <section className="checkout-summary-panel" aria-labelledby="checkout-placed-heading">
+      <h1 id="checkout-placed-heading" className="checkout-summary-heading">
+        {order.orderNumber ? `Order ${order.orderNumber}` : 'Your order'}
+      </h1>
 
-      <div className="checkout-confirm-meta">
-        <div className="checkout-confirm-meta-item">
-          <span>Order ID : {orderId?.replace(/^ST-ORD-/, 'ST-ORD- ')}</span>
-          <button
-            type="button"
-            className="checkout-confirm-copy-btn"
-            onClick={onCopyOrderId}
-            aria-label="Copy order ID"
-          >
-            <img src="/assets/icons/copy.svg" alt="" width={20} height={20} />
-          </button>
-        </div>
-        <div className="checkout-confirm-meta-item">
-          <span>Order Date : {orderDate}</span>
-        </div>
-      </div>
-
-      <div className="checkout-summary-card checkout-confirm-items-card">
-        <OrderItemsList items={items} />
-      </div>
-
-      <div className="checkout-summary-card checkout-confirm-delivery-card">
-        <span className="checkout-card-label">Delivery Details</span>
-        <div className="checkout-confirm-delivery-rows">
-          <div className="checkout-confirm-delivery-row">
-            <img
-              src="/assets/icons/address-truck.svg"
-              alt=""
-              className="checkout-confirm-delivery-icon"
-              width={40}
-              height={40}
-            />
-            <p className="checkout-confirm-delivery-text">
-              <span className="checkout-confirm-delivery-label">{labelDisplay} -</span>{' '}
-              <span className="checkout-confirm-delivery-value">{addressLine}</span>
-            </p>
-          </div>
-          <div className="checkout-confirm-delivery-row">
-            <img
-              src="/assets/icons/avatar.svg"
-              alt=""
-              className="checkout-confirm-delivery-icon"
-              width={40}
-              height={40}
-            />
-            <p className="checkout-confirm-delivery-text">
-              <span className="checkout-confirm-delivery-label">{customerName}{phone ? ' -' : ''}</span>
-              {phone ? (
-                <>
-                  {' '}
-                  <span className="checkout-confirm-delivery-value">{phone}</span>
-                </>
-              ) : null}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="checkout-summary-card checkout-confirm-price-card">
-        <span className="checkout-card-label">Price Details</span>
+      <div className="checkout-summary-card checkout-totals-card">
         <div className="checkout-totals-rows">
-          <div className="checkout-totals-row checkout-totals-subtotal">
-            <span>Subtotal</span>
-            <span>{formatINR(subtotal)}</span>
-          </div>
           <div className="checkout-totals-row">
-            <span>Shipping</span>
-            <span className="checkout-shipping-free">{shippingLabel}</span>
+            <span>Order status</span>
+            <span>{statusLabel}</span>
           </div>
-          {discount > 0 ? (
-            <div className="checkout-totals-row">
-              <span>Discount</span>
-              <span className="checkout-discount-value">-{formatINR(discount)}</span>
+          {order.totalAmount && (
+            <div className="checkout-totals-row checkout-totals-final">
+              <span>Total</span>
+              <span className="checkout-total-value">{formatMoney(order.totalAmount)}</span>
             </div>
-          ) : null}
+          )}
         </div>
-        <div className="checkout-totals-row checkout-totals-final">
-          <span>Total</span>
-          <span className="checkout-total-value">{formatINR(total)}</span>
-        </div>
-
-        <div className="checkout-confirm-payment-box">
-          <span className="checkout-confirm-payment-label">Payment Method</span>
-          <span className="checkout-confirm-payment-value">
-            <img
-              src={paymentOption.icon}
-              alt=""
-              width={18}
-              height={18}
-            />
-            {paymentLabel}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          className="checkout-continue-btn checkout-confirm-download-btn"
-          onClick={onDownloadInvoice}
-        >
-          <img src="/assets/icons/download.svg" alt="" width={18} height={18} />
-          Download Invoice
-        </button>
+        <PaymentPanel order={order} onConfirmed={() => setPaid(true)} />
       </div>
 
-      <div className="checkout-confirm-actions">
-        <button
-          type="button"
-          className="checkout-confirm-btn checkout-confirm-btn-primary"
-          onClick={onContinueShopping}
-        >
+      <div className="status-panel-actions" style={{ marginTop: 24 }}>
+        <Link to="/orders" className="status-panel-cta is-outline">View my orders</Link>
+        <button type="button" className="status-panel-cta is-outline" onClick={onFinish}>
           Continue Shopping
-          <span className="checkout-confirm-btn-icon" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M2.5 7H11.5M11.5 7L7.5 3M11.5 7L7.5 11"
-                stroke="#D44D60"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-        </button>
-        <button
-          type="button"
-          className="checkout-confirm-btn checkout-confirm-btn-outline"
-          onClick={onTrackOrder}
-        >
-          Track Your Order
         </button>
       </div>
     </section>
@@ -540,71 +275,128 @@ const ConfirmationStep = ({
 export const Checkout = ({
   steps = [],
   activeStep = CHECKOUT_STEP.ADDRESS,
-  addresses = [],
+  authStatus,
+  cart,
+  cartLoading,
+  cartError,
+  onReloadCart,
   selectedAddressId,
   selectedAddress,
-  paymentMethod,
-  cartItems = [],
-  totals = {},
-  placedOrder,
+  addresses,
   onSelectAddress,
-  onDeleteAddress,
-  onRequestAddAddress,
-  onRequestEditAddress,
-  onSelectPaymentMethod,
-  onGoToAddressStep,
-  onConfirmOrderSummary,
-  canProceedToPayment = false,
-  onCopyOrderId,
-  onDownloadInvoice,
-  onContinueShopping,
-  onTrackOrder,
-  onBeginNewCheckout,
-}) => (
-  <div className="checkout-page">
-    <CheckoutStepper steps={steps} activeStep={activeStep} />
+  onAddressesLoaded,
+  onContinue,
+  onChangeAddress,
+  placement,
+  placedOrder,
+  pendingAttempt,
+  onPlaceOrder,
+  onRetryPendingAttempt,
+  onFinish,
+}) => {
+  // Browsing-only release: direct /checkout visits get the notice only — no
+  // stepper, address step, order summary, saved order or pending-attempt retry.
+  if (!PURCHASING_ENABLED) {
+    return (
+      <div className="checkout-page">
+        <div className="checkout-body">
+          <StatusPanel
+            title={PURCHASING_DISABLED_TITLE}
+            actions={[
+              { label: 'Continue Shopping', to: '/shop' },
+              { label: 'Back to Cart', to: '/cart', outline: true },
+            ]}
+          >
+            {PURCHASING_DISABLED_MESSAGE}
+          </StatusPanel>
+        </div>
+        <div className="checkout-footer-separator" />
+      </div>
+    );
+  }
 
-    <div className="checkout-body">
-      {activeStep === CHECKOUT_STEP.ADDRESS ? (
-        <AddressStep
-          addresses={addresses}
-          selectedAddressId={selectedAddressId}
-          onSelectAddress={onSelectAddress}
-          onDeleteAddress={onDeleteAddress}
-          onRequestAddAddress={onRequestAddAddress}
-          onRequestEditAddress={onRequestEditAddress}
+  let body;
+  if (authStatus === 'loading') {
+    body = <StatusPanel>Loading…</StatusPanel>;
+  } else if (authStatus !== 'authenticated') {
+    body = (
+      <StatusPanel
+        title="Sign in to continue"
+        actions={[
+          { label: 'Sign in', to: '/login', state: { from: '/checkout' } },
+          { label: 'Back to Cart', to: '/cart', outline: true },
+        ]}
+      >
+        Checkout needs an account.
+      </StatusPanel>
+    );
+  } else if (placedOrder) {
+    body = <PlacedOrder order={placedOrder} onFinish={onFinish} />;
+  } else if (cartLoading && !cart) {
+    body = <StatusPanel>Loading your cart…</StatusPanel>;
+  } else if (cartError && !cart) {
+    body = (
+      <StatusPanel role="alert" title="We couldn't load your cart" actions={[{ label: 'Try again', onClick: onReloadCart }]}>
+        {cartError.message}
+      </StatusPanel>
+    );
+  } else if ((!cart || cart.items.length === 0) && pendingAttempt) {
+    // A previous attempt was sent but never confirmed. Retrying reuses its key,
+    // so the backend returns the existing order instead of creating another.
+    body = (
+      <StatusPanel
+        role={placement.status === 'error' ? 'alert' : 'status'}
+        title="Confirming your previous order"
+        actions={[{ label: placement.status === 'placing' ? 'Checking…' : 'Check again', onClick: onRetryPendingAttempt }]}
+      >
+        {placement.status === 'error'
+          ? describeCheckoutError(placement.error)
+          : "We're not sure your last order went through. Check again — this will not create a duplicate."}
+      </StatusPanel>
+    );
+  } else if (!cart || cart.items.length === 0) {
+    body = (
+      <StatusPanel title="Your cart is empty" actions={[{ label: 'Continue Shopping', to: '/shop' }]}>
+        Add something to your cart to begin checkout.
+      </StatusPanel>
+    );
+  } else if (activeStep === CHECKOUT_STEP.ORDER_SUMMARY && selectedAddress) {
+    body = (
+      <SummaryStep
+        cartId={cart.id}
+        address={selectedAddress}
+        addresses={addresses}
+        placement={placement}
+        onPlaceOrder={onPlaceOrder}
+        onChangeAddress={onChangeAddress}
+      />
+    );
+  } else {
+    body = (
+      <section className="checkout-address-panel" aria-labelledby="checkout-address-heading">
+        <h1 id="checkout-address-heading" className="checkout-address-heading">Select Address</h1>
+        <AddressManager
+          selectable
+          selectedId={selectedAddressId}
+          onSelect={onSelectAddress}
+          onLoaded={onAddressesLoaded}
         />
-      ) : null}
+        <div className="status-panel-actions" style={{ marginTop: 24 }}>
+          <button type="button" className="status-panel-cta" disabled={!selectedAddress} onClick={onContinue}>
+            Continue to Order Summary
+          </button>
+        </div>
+      </section>
+    );
+  }
 
-      {activeStep === CHECKOUT_STEP.ORDER_SUMMARY ? (
-        <OrderSummaryStep
-          selectedAddress={selectedAddress}
-          paymentMethod={paymentMethod}
-          cartItems={cartItems}
-          totals={totals}
-          onSelectPaymentMethod={onSelectPaymentMethod}
-          onGoToAddressStep={onGoToAddressStep}
-          onConfirmOrderSummary={onConfirmOrderSummary}
-          canProceedToPayment={canProceedToPayment}
-        />
-      ) : null}
-
-      {activeStep === CHECKOUT_STEP.CONFIRMATION ? (
-        <ConfirmationStep
-          placedOrder={placedOrder}
-          onCopyOrderId={onCopyOrderId}
-          onDownloadInvoice={onDownloadInvoice}
-          onContinueShopping={onContinueShopping}
-          onTrackOrder={onTrackOrder}
-          onBeginNewCheckout={onBeginNewCheckout}
-        />
-      ) : null}
-    </div>
-
-    {activeStep === CHECKOUT_STEP.ADDRESS ? (
+  return (
+    <div className="checkout-page">
+      <CheckoutStepper steps={steps} activeStep={activeStep} />
+      <div className="checkout-body">{body}</div>
       <div className="checkout-footer-separator" />
-    ) : null}
-  </div>
-);
+    </div>
+  );
+};
 
 export default Checkout;
