@@ -7,8 +7,9 @@ const note = { marginTop: 12, fontSize: 13 };
 // backend and payment widget report; success appears only once the backend
 // shows the order as paid.
 // onActivityChange(active): true while a payment is starting, open, being
-// verified or confirmed, or has been submitted but not yet confirmed (pending).
-// Lets the page withhold actions such as cancellation during that time.
+// verified or confirmed, has been submitted but not yet confirmed (pending), or
+// the backend reports an existing attempt it will not replace (unresolved; it
+// also refuses cancellation then). Lets the page withhold cancellation.
 export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
   const { state, pay } = usePayment({
     orderId: order.id,
@@ -16,7 +17,7 @@ export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
     onConfirmed,
   });
   const busy = ['starting', 'open', 'verifying', 'confirming'].includes(state.status);
-  const active = busy || state.status === 'pending';
+  const active = busy || state.status === 'pending' || state.status === 'unresolved';
   useEffect(() => {
     onActivityChange?.(active);
   }, [active, onActivityChange]);
