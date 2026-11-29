@@ -7,6 +7,7 @@ import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../../config/release';
 import './Cart.css';
+import { useSeo } from '../../hooks/useSeo';
 
 export const Cart = ({
   authStatus,
@@ -20,6 +21,7 @@ export const Cart = ({
   onRemoveGiftBox,
   onProceedToCheckout,
 }) => {
+  useSeo({ title: 'Cart', noindex: true });
   const navigate = useNavigate();
   const handleProceedToCheckout = () => {
     if (!PURCHASING_ENABLED) return;

@@ -5,6 +5,7 @@ import { useAuth } from '../../features/auth/AuthContext';
 import { E164 } from '../../services/api/addresses';
 import { toApiError } from '../../services/api/errors';
 import './Auth.css';
+import { useSeo } from '../../hooks/useSeo';
 
 // Mirrors the backend password rule so the user gets feedback before submitting.
 const STRONG_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
@@ -25,6 +26,7 @@ const validate = (form) => {
 };
 
 export const Register = () => {
+  useSeo({ title: 'Create an account', noindex: true });
   const { register } = useAuth();
   const [form, setForm] = useState({
     firstName: '',

@@ -174,6 +174,16 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
             <Link to="/shop?category=collections" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Collections</Link>
             <Link to="/#personalizer-section" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Personalize</Link>
             <Link to="/gift-boxes" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Gift Guide</Link>
+            {/* The footer's link columns are hidden below 640px, so these pages are reachable here on phones. */}
+            <Link to="/contact" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Contact Us</Link>
+            <div className="mobile-sub-links">
+              <Link to="/about" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>About Arhaviora</Link>
+              <Link to="/shipping" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Shipping Policy</Link>
+              <Link to="/cancellation" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Cancellation Policy</Link>
+              <Link to="/returns" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Returns and Refunds</Link>
+              <Link to="/privacy" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Privacy Policy</Link>
+              <Link to="/terms" className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>Terms and Conditions</Link>
+            </div>
             {isAuthenticated ? (
               <button type="button" className="mobile-nav-link" onClick={handleLogout}>Logout</button>
             ) : (

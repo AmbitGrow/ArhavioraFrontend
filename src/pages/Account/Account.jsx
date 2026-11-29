@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { AddressManager } from '../../components/AddressManager/AddressManager';
 import { useAuth } from '../../features/auth/AuthContext';
+import { useSeo } from '../../hooks/useSeo';
 
 export const Account = () => {
+  useSeo({ title: 'Your account', noindex: true });
   const { status, user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -38,6 +40,7 @@ export const Account = () => {
       <StatusPanel
         title={name || 'Your account'}
         actions={[
+          ...(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' ? [{ label: 'Admin', to: '/admin', outline: true }] : []),
           { label: 'Orders', to: '/orders', outline: true },
           { label: 'Wishlist', to: '/wishlist', outline: true },
           { label: 'Sign out', onClick: handleLogout },

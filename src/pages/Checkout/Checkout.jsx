@@ -17,6 +17,7 @@ import {
   PURCHASING_ENABLED,
 } from '../../config/release';
 import './Checkout.css';
+import { useSeo } from '../../hooks/useSeo';
 
 const CheckoutStepper = ({ steps, activeStep = 1 }) => (
   <nav className="checkout-stepper" aria-label="Checkout progress">
@@ -313,6 +314,7 @@ export const Checkout = ({
   onRetryPendingAttempt,
   onFinish,
 }) => {
+  useSeo({ title: 'Checkout', noindex: true });
   // Browsing-only release: direct /checkout visits get the notice only — no
   // stepper, address step, order summary, saved order or pending-attempt retry.
   if (!PURCHASING_ENABLED) {

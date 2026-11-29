@@ -4,8 +4,10 @@ import { Input } from '../../components/Input/Input';
 import { useAuth } from '../../features/auth/AuthContext';
 import { toApiError } from '../../services/api/errors';
 import './Auth.css';
+import { useSeo } from '../../hooks/useSeo';
 
 export const Login = () => {
+  useSeo({ title: 'Sign in', noindex: true });
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

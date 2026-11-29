@@ -1,0 +1,216 @@
+/* Admin portal: layout helpers on top of the storefront design tokens. */
+.admin-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  font-family: var(--font-ui);
+  color: #2D2A26;
+}
+
+.admin-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 16px;
+}
+
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #EDE8E3;
+  padding-bottom: 12px;
+}
+
+.admin-nav a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: #2D2A26;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.admin-nav a.active {
+  border-color: #D44D60;
+  color: #D44D60;
+}
+
+.admin-card {
+  background: #fff;
+  border: 1px solid #EDE8E3;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.admin-card h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+.admin-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.admin-kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.admin-kpi-label {
+  font-size: 13px;
+  color: #7A7770;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid #EDE8E3;
+  vertical-align: top;
+}
+
+.admin-table th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7A7770;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+
+.admin-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #7A7770;
+}
+
+.admin-filters input,
+.admin-filters select,
+.admin-form input,
+.admin-form select,
+.admin-form textarea {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font: inherit;
+  color: #2D2A26;
+  background: #fff;
+}
+
+.admin-form textarea {
+  height: auto;
+  padding: 8px 10px;
+}
+
+.admin-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 16px;
+}
+
+.admin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #7A7770;
+}
+
+.admin-form .admin-span {
+  grid-column: 1 / -1;
+}
+
+.admin-form .admin-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #D44D60;
+  background: #D44D60;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-btn.is-outline {
+  background: #fff;
+  color: #D44D60;
+}
+
+.admin-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-msg {
+  font-size: 13px;
+  margin: 8px 0;
+}
+
+.admin-msg.is-error {
+  color: #9A3644;
+}
+
+.admin-msg.is-ok {
+  color: #2E7D32;
+}
+
+.admin-muted {
+  font-size: 13px;
+  color: #7A7770;
+}
+
+.admin-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FDF0F1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-pager {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 12px;
+  font-size: 13px;
+}

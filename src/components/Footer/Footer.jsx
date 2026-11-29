@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { whatsappUrl } from '../../content/contact';
+import { BUSINESS, whatsappUrl } from '../../content/contact';
 import './Footer.css';
 
 export const Footer = () => {
@@ -11,37 +11,18 @@ export const Footer = () => {
 
         {/* Left Panel */}
         <div className="footer-left-panel">
-          {/* Available On Block */}
-          <div className="available-on-block">
-            <span className="available-title">Available On</span>
-            <div className="market-badges-row">
-              <a
-                href="https://amazon.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="marketplace-badge-link"
-                title="Shop Arhaviora on Amazon"
-                aria-label="Amazon"
-              >
-                <img src="/assets/icons/amazon.svg" alt="Amazon" className="marketplace-logo-amazon" />
-              </a>
-
-              <a
-                href="https://flipkart.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="marketplace-badge-link"
-                title="Shop Arhaviora on Flipkart"
-                aria-label="Flipkart"
-              >
-                <img src="/assets/icons/flipkart.svg" alt="Flipkart" className="marketplace-logo-flipkart" />
-              </a>
-            </div>
-          </div>
+          {/* Marketplace badges are hidden until store links are confirmed. */}
 
           {/* Brand Desc */}
           <p className="footer-brand-desc">
             Premium personalized baby essentials crafted with love for every precious milestone.
+          </p>
+
+          {/* Confirmed contact details */}
+          <p className="footer-brand-desc">
+            <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+            <br />
+            <a href={BUSINESS.phoneHref}>{BUSINESS.phoneDisplay}</a>
           </p>
 
           {/* Social Icons Row */}
@@ -51,16 +32,8 @@ export const Footer = () => {
                 <img src="/assets/icons/whatsapp.svg" alt="WhatsApp" className="footer-social-icon" />
               </a>
             )}
-            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-              <img src="/assets/icons/indeed.svg" alt="LinkedIn" className="footer-social-icon" />
-            </a>
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" aria-label="Twitter">
-              <img src="/assets/icons/twiter.svg" alt="Twitter" className="footer-social-icon" />
-            </a>
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-              <img src="/assets/icons/facebook.svg" alt="Facebook" className="footer-social-icon" />
-            </a>
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+            {/* Only confirmed profiles; LinkedIn, Twitter and Facebook are hidden until provided. */}
+            <a href={BUSINESS.instagram} target="_blank" rel="noopener noreferrer" aria-label="Arhaviora on Instagram">
               <img src="/assets/icons/instagram.svg" alt="Instagram" className="footer-social-icon" />
             </a>
           </div>
@@ -116,7 +89,8 @@ export const Footer = () => {
               <ul className="footer-links-list">
                 <li><Link to="/#faqs">FAQs</Link></li>
                 <li><Link to="/shipping">Shipping Policy</Link></li>
-                <li><Link to="/contact">Contact Us</Link></li>
+                <li><Link to="/cancellation">Cancellation Policy</Link></li>
+                <li><Link to="/returns">Returns and Refunds</Link></li>
               </ul>
             </div>
           </div>

@@ -20,6 +20,7 @@ import { Orders } from './pages/Orders/Orders';
 import { GiftBoxes } from './pages/GiftBoxes/GiftBoxes';
 import { Contact } from './pages/Contact/Contact';
 import { ContentPage } from './pages/Content/ContentPage';
+import { AdminPortal } from './pages/Admin/AdminPortal';
 import { useWishlist } from './hooks/useWishlist';
 import { PURCHASING_DISABLED_TITLE, PURCHASING_ENABLED } from './config/release';
 
@@ -200,8 +201,11 @@ function AppLayout() {
           <Route path="/contact" element={<Contact />} />
           <Route path="/about" element={<ContentPage key="about" page="about" />} />
           <Route path="/shipping" element={<ContentPage key="shipping" page="shipping" />} />
+          <Route path="/cancellation" element={<ContentPage key="cancellation" page="cancellation" />} />
+          <Route path="/returns" element={<ContentPage key="returns" page="returns" />} />
           <Route path="/privacy" element={<ContentPage key="privacy" page="privacy" />} />
           <Route path="/terms" element={<ContentPage key="terms" page="terms" />} />
+          <Route path="/admin/*" element={<AdminPortal />} />
           <Route path="/wishlist" element={<Wishlist />} />
           <Route path="/account" element={<Account />} />
           <Route path="/orders" element={<Orders />} />
