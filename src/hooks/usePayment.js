@@ -13,7 +13,7 @@ const POLL_ATTEMPTS = 20;
 // While in one of these, a new pay() call is ignored.
 const BUSY = new Set(['starting', 'open', 'verifying', 'confirming']);
 
-// idle | starting | open | verifying | confirming | confirmed | pending | cancelled | failed | error
+// idle | starting | open | verifying | confirming | confirmed | pending | cancelled | failed | error | unresolved
 export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
   const [state, setState] = useState({ status: 'idle', message: '' });
   const alive = useRef(true);
@@ -22,10 +22,10 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
   // Every retry in this page session (after a dismissal OR a failed try) reopens
   // the same attempt, i.e. the same Razorpay order, instead of initiating a new
   // chargeable one. This ref is memory-only: after a reload "Pay now" calls
-  // /payments/initiate again. Current backend develop creates a new attempt on
-  // every initiate; cross-reload one-attempt/resume behaviour is a backend
-  // contract still pending (#463 / PR #494), and any initiate error (including
-  // a future 409) is shown as-is. Payment acceptance is blocked until then.
+  // /payments/initiate again. Backend develop (#494) allows one attempt per
+  // order: initiate answers 409 once any attempt exists (or when the order is no
+  // longer awaiting payment), and no resume endpoint exists yet. A 409 therefore
+  // ends in 'unresolved', which offers no retry.
   const attemptRef = useRef(null);
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
 
   // Starts (or retries) payment for the real order: initiate, then open Razorpay.
   const pay = useCallback(async () => {
-    if (BUSY.has(statusRef.current) || statusRef.current === 'pending') return;
+    if (BUSY.has(statusRef.current) || statusRef.current === 'pending' || statusRef.current === 'unresolved') return;
     set('starting');
 
     let attempt = attemptRef.current;
@@ -99,7 +99,11 @@ export const usePayment = ({ orderId, orderNumber, onConfirmed }) => {
         attempt = { paymentId, clientToken };
         attemptRef.current = attempt;
       } catch (e) {
-        set('error', toApiError(e).message);
+        const error = toApiError(e);
+        // 409: the backend will not start another attempt for this order, so
+        // retrying cannot help (its message is operator-facing, not shown).
+        if (error.status === 409) set('unresolved');
+        else set('error', error.message);
         return;
       }
     }

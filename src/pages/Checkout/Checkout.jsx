@@ -10,7 +10,7 @@ import { Input } from '../../components/Input/Input';
 import { formatMoney } from '../../utils/currency';
 import { CHECKOUT_STEP } from '../../features/checkout/checkoutUtils';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
-import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
+import { describeGiftBoxItem, useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import './Checkout.css';
 import { useSeo } from '../../hooks/useSeo';
 
@@ -100,7 +100,12 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
       ? billingChoice
       : resolveBillingAddressId(addresses, address.id);
   const placing = placement.status === 'placing';
-  const allAvailable = summary.items.every((item) => item.available);
+  // Ordinary lines carry `available` from the backend; gift-box selections are
+  // judged against the live template (unavailable choice or variant).
+  const giftBoxItemsAvailable = (summary.giftBoxes || []).every((box) =>
+    box.items.every((item) => describeGiftBoxItem(giftBoxTemplates[box.giftBoxTemplateId], item).available !== false)
+  );
+  const allAvailable = summary.items.every((item) => item.available) && giftBoxItemsAvailable;
   const addressLine = [address.line1, address.line2, address.city, address.state, address.postalCode]
     .filter(Boolean)
     .join(', ');

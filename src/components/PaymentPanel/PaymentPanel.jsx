@@ -7,8 +7,9 @@ const note = { marginTop: 12, fontSize: 13 };
 // backend and payment widget report; success appears only once the backend
 // shows the order as paid.
 // onActivityChange(active): true while a payment is starting, open, being
-// verified or confirmed, or has been submitted but not yet confirmed (pending).
-// Lets the page withhold actions such as cancellation during that time.
+// verified or confirmed, has been submitted but not yet confirmed (pending), or
+// the backend reports an existing attempt it will not replace (unresolved; it
+// also refuses cancellation then). Lets the page withhold cancellation.
 export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
   const { state, pay } = usePayment({
     orderId: order.id,
@@ -16,7 +17,7 @@ export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
     onConfirmed,
   });
   const busy = ['starting', 'open', 'verifying', 'confirming'].includes(state.status);
-  const active = busy || state.status === 'pending';
+  const active = busy || state.status === 'pending' || state.status === 'unresolved';
   useEffect(() => {
     onActivityChange?.(active);
   }, [active, onActivityChange]);
@@ -31,6 +32,11 @@ export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
     pending: [
       'status',
       `${state.message ? `We couldn't verify your payment response: ${state.message} ` : ''}We haven't received confirmation of your payment yet. This can take a few minutes. Your order stays as awaiting payment until it is confirmed — please check your orders shortly.`,
+      '#7A7770',
+    ],
+    unresolved: [
+      'status',
+      "A new payment can't be started for this order. If you have already paid, it will show as paid once the payment is confirmed — please check your orders shortly. If you haven't been charged, please contact us with your order number.",
       '#7A7770',
     ],
     cancelled: ['status', 'Payment cancelled. Your order is still waiting for payment — you can try again.', '#7A7770'],
@@ -54,7 +60,7 @@ export const PaymentPanel = ({ order, onConfirmed, onActivityChange }) => {
           {text}
         </p>
       )}
-      {state.status !== 'pending' && (
+      {state.status !== 'pending' && state.status !== 'unresolved' && (
         <button type="button" className="checkout-continue-btn" disabled={busy} onClick={pay}>
           {busy ? 'PLEASE WAIT…' : state.status === 'idle' ? 'PAY NOW' : 'TRY AGAIN'}
         </button>
