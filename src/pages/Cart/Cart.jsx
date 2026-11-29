@@ -6,6 +6,7 @@ import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { formatMoney, formatCartTitle, flatTitle } from '../../utils/currency';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
+import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../../config/release';
 import './Cart.css';
 import { useSeo } from '../../hooks/useSeo';
 
@@ -24,7 +25,7 @@ export const Cart = ({
   useSeo({ title: 'Cart', noindex: true });
   const navigate = useNavigate();
   const handleProceedToCheckout = () => {
-    if (!commerceEnabled) return;
+    if (!PURCHASING_ENABLED) return;
     if (onProceedToCheckout) {
       onProceedToCheckout();
       return;
@@ -254,14 +255,25 @@ export const Cart = ({
               {commerceEnabled ? 'Shipping and the final total are confirmed at checkout.' : orderingUnavailable}
             </p>
 
-            <button
-              type="button"
-              className="cart-checkout-btn"
-              disabled={!commerceEnabled || busy}
-              onClick={handleProceedToCheckout}
-            >
-              PROCEED TO CHECKOUT
-            </button>
+            {PURCHASING_ENABLED ? (
+              <button
+                type="button"
+                className="cart-checkout-btn"
+                disabled={busy}
+                onClick={handleProceedToCheckout}
+              >
+                PROCEED TO CHECKOUT
+              </button>
+            ) : (
+              <>
+                <button type="button" className="cart-checkout-btn" disabled aria-describedby="cart-ordering-soon">
+                  ORDERING COMING SOON
+                </button>
+                <p id="cart-ordering-soon" role="status" style={{ fontSize: 13, color: '#7A7770', margin: '12px 0 0' }}>
+                  {PURCHASING_DISABLED_MESSAGE}
+                </p>
+              </>
+            )}
           </div>
 
         </aside>

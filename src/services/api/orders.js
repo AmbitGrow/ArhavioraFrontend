@@ -1,4 +1,9 @@
 import { api } from './client';
+import { ApiError } from './errors';
+import { PURCHASING_ENABLED } from '../../config/release';
+
+const CANCELLATION_DISABLED_MESSAGE =
+  "Online order cancellation isn't available yet. If you need to cancel this order, please contact us with your order number.";
 
 // -> { orders, pagination }
 export const listOrders = (params) => api.get('/orders', { params });
@@ -8,4 +13,8 @@ export const getOrder = (id) => api.get(`/orders/${id}`);
 // Allowed only while PENDING_PAYMENT or PAID; resolves { order } with the same
 // projection as getOrder. 409 when the order can no longer be cancelled, 404
 // for an unknown or foreign order. It does not start a refund.
-export const cancelOrder = (id) => api.post(`/orders/${id}/cancel`);
+// While purchasing is disabled (config/release.js) it rejects without any request.
+export const cancelOrder = (id) =>
+  !PURCHASING_ENABLED
+    ? Promise.reject(new ApiError({ message: CANCELLATION_DISABLED_MESSAGE }))
+    : api.post(`/orders/${id}/cancel`);

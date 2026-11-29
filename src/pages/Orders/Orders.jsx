@@ -6,6 +6,7 @@ import { PaymentPanel } from '../../components/PaymentPanel/PaymentPanel';
 import { useAuth } from '../../features/auth/AuthContext';
 import { useAsync } from '../../hooks/useAsync';
 import { cancelOrder, getOrder, listOrders } from '../../services/api/orders';
+import { PURCHASING_ENABLED } from '../../config/release';
 import { getPaymentHistory } from '../../services/api/payments';
 import { toApiError } from '../../services/api/errors';
 import { formatMoney } from '../../utils/currency';
@@ -20,6 +21,10 @@ import { useSeo } from '../../hooks/useSeo';
 // in place and verified.
 const PAID_CANCELLATION_ENABLED = false;
 const CANCELLABLE_STATUSES = new Set(PAID_CANCELLATION_ENABLED ? ['PENDING_PAYMENT', 'PAID'] : ['PENDING_PAYMENT']);
+// Browsing-only release (config/release.js): no customer cancellation at all,
+// whatever the order status. The implementation below is kept for when
+// purchasing is authorized; the backend refuses cancellation independently.
+const CANCELLATION_ENABLED = PURCHASING_ENABLED;
 
 const note = { marginTop: 12, fontSize: 13 };
 
@@ -126,7 +131,7 @@ const CancelOrderControl = ({ order, onCancelled, onRejected }) => {
   const inFlight = useRef(false);
 
   const submit = async () => {
-    if (inFlight.current) return;
+    if (!CANCELLATION_ENABLED || inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
     try {
@@ -205,7 +210,9 @@ const OrderDetail = ({ id }) => {
   }
   const order = latest ?? state.data.order;
   const pending = order.status === 'PENDING_PAYMENT' && !paid;
-  const cancellable = commerceEnabled && CANCELLABLE_STATUSES.has(order.status);
+  const cancellable = CANCELLATION_ENABLED && CANCELLABLE_STATUSES.has(order.status);
+  // Would be offered cancellation if this release allowed it.
+  const cancellationWithheld = !CANCELLATION_ENABLED && CANCELLABLE_STATUSES.has(order.status);
   const showRefundStatus = order.status === 'CANCELLED' || order.status === 'REFUNDED';
 
   const handleCancelled = (cancelled) => {
@@ -315,6 +322,12 @@ const OrderDetail = ({ id }) => {
         // settlement atomic (backend #463).
         <p className="checkout-item-meta" style={note} role="status">
           Cancellation is unavailable while a payment for this order is in progress or awaiting confirmation.
+        </p>
+      )}
+      {cancellationWithheld && (
+        <p className="checkout-item-meta" style={note} role="status">
+          Online order cancellation isn't available yet. If you need to cancel this order, please{' '}
+          <Link to="/contact">contact us</Link> with your order number.
         </p>
       )}
       {order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (

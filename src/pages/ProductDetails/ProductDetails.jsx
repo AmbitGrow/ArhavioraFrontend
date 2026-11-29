@@ -12,6 +12,7 @@ import {
   formatPrice,
   variantLabel,
 } from '../../features/catalogue/adapters';
+import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../../config/release';
 import './ProductDetails.css';
 import '../Shop/Shop.css';
 import { useSeo } from '../../hooks/useSeo';
@@ -120,6 +121,7 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
   };
 
   const handleBuyNow = async () => {
+    if (!PURCHASING_ENABLED) return;
     if (await addCurrentSelection()) navigate('/cart');
   };
 
@@ -267,11 +269,21 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
               <img src="/assets/icons/cart_outline.svg" alt="" width="18" height="18" style={{ marginRight: '8px' }} />
               Add to Cart
             </button>
-            <button className="pd-btn-buy" onClick={handleBuyNow} disabled={!canAdd}>
-              Buy Now
-            </button>
-            {!commerceEnabled && <p role="status">{orderingUnavailable}</p>}
+            {PURCHASING_ENABLED ? (
+              <button className="pd-btn-buy" onClick={handleBuyNow} disabled={!canAdd}>
+                Buy Now
+              </button>
+            ) : (
+              <button className="pd-btn-buy" disabled aria-describedby="pd-ordering-soon">
+                Ordering Coming Soon
+              </button>
+            )}
           </div>
+          {!PURCHASING_ENABLED && (
+            <p id="pd-ordering-soon" role="status" style={{ fontSize: 13, color: '#7A7770', marginTop: 12 }}>
+              {PURCHASING_DISABLED_MESSAGE}
+            </p>
+          )}
         </div>
       </div>
 

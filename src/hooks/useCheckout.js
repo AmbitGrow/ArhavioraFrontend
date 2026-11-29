@@ -10,8 +10,9 @@ import {
   toPlacedOrder,
 } from '../features/checkout/orderFlow';
 import { createOrder } from '../services/api/checkout';
-import { toApiError } from '../services/api/errors';
+import { ApiError, toApiError } from '../services/api/errors';
 import { useAuth } from '../features/auth/AuthContext';
+import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../config/release';
 
 const IDLE = { status: 'idle', error: null };
 
@@ -70,6 +71,11 @@ export const useCheckout = ({ onOrderPlaced } = {}) => {
     async (payload) => {
       const owner = ownerRef.current;
       if (!owner) return;
+      // Browsing-only release: no order attempt is created, stored or sent.
+      if (!PURCHASING_ENABLED) {
+        setPlacement({ status: 'error', error: new ApiError({ message: PURCHASING_DISABLED_MESSAGE }) });
+        return;
+      }
       const attempt = getCheckoutAttempt(payload, owner);
       setPendingAttempt(attempt);
       setPlacement({ status: 'placing', error: null });
