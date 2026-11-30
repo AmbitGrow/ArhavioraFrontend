@@ -41,8 +41,8 @@ export const useCart = () => {
     setBusy(true);
     try {
       const data = await request();
-      setCart(toCartView(data.cart));
       onDone?.();
+      setCart(toCartView(data.cart));
       return { ok: true };
     } catch (e) {
       return { ok: false, error: toApiError(e) };
