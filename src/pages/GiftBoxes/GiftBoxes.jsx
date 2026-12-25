@@ -145,6 +145,11 @@ const ChoiceRow = ({ choice, value, onChange, disabled }) => {
                 <button type="button" className="pd-qty-btn" aria-label="Increase quantity" disabled={disabled} onClick={() => onChange({ quantity: value.quantity + 1 })}>+</button>
               </div>
             </div>
+            {!named && value.name && (
+              <p className="checkout-item-meta" role="alert" style={errorNote}>
+                The saved baby name “{value.name}” is no longer offered for this item. Saving the gift box removes it.
+              </p>
+            )}
             {named && (
               <div style={{ marginTop: 10 }}>
                 <label htmlFor={inputId} style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>Baby's name (optional)</label>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
 import { AddressManager } from '../../components/AddressManager/AddressManager';
@@ -70,7 +70,7 @@ const addressOptionLabel = (a) =>
 
 // Backend-authoritative summary for the real cart and the chosen shipping
 // address, plus the "Place order" action (POST /checkout via onPlaceOrder).
-const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, onPlaceOrder, onChangeAddress }) => {
+const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, onPlaceOrder, onChangeAddress, onReloadCart }) => {
   // The summary lines do not carry the baby name; it comes from the backend
   // cart line with the same id.
   const personalizationById = Object.fromEntries(cartItems.map((i) => [i.id, i.personalization]));
@@ -82,6 +82,13 @@ const SummaryStep = ({ cartId, cartItems = [], address, addresses, placement, on
   );
   // Summary gift boxes carry ids and backend prices; names come from the live template.
   const giftBoxTemplates = useGiftBoxTemplates((state.data?.giftBoxes || []).map((b) => b.giftBoxTemplateId));
+
+  // A rejected summary or order may mean the cart changed (e.g. personalization
+  // went stale): re-read it so the backend's current state is shown.
+  const rejected = Boolean(state.error) || placement.status === 'error';
+  useEffect(() => {
+    if (rejected) onReloadCart?.();
+  }, [rejected, onReloadCart]);
 
   if (state.loading) return <StatusPanel>Loading your order summary…</StatusPanel>;
   if (state.error) {
@@ -383,6 +390,16 @@ export const Checkout = ({
         Add something to your cart to begin checkout.
       </StatusPanel>
     );
+  } else if (cart.hasStalePersonalization) {
+    body = (
+      <StatusPanel
+        role="alert"
+        title="Update your personalization"
+        actions={[{ label: 'Back to Cart', to: '/cart' }]}
+      >
+        Some personalization in your cart needs correcting or removing before you can check out.
+      </StatusPanel>
+    );
   } else if (activeStep === CHECKOUT_STEP.ORDER_SUMMARY && selectedAddress) {
     body = (
       <SummaryStep
@@ -393,6 +410,7 @@ export const Checkout = ({
         placement={placement}
         onPlaceOrder={onPlaceOrder}
         onChangeAddress={onChangeAddress}
+        onReloadCart={onReloadCart}
       />
     );
   } else {
