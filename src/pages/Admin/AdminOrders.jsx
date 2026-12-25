@@ -17,15 +17,15 @@ import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, forma
 // SHIPPED -> DELIVERED, PENDING_PAYMENT/PAID -> CANCELLED. There is no admin
 // order-detail endpoint, so line items and addresses are not shown here.
 //
-// Cancelling a PAID order does not start a refund yet (refund-first handling is
-// pending under backend #463), so it is not offered; set to true only once that
-// is in place and verified.
-const PAID_CANCELLATION_ENABLED = false;
+// Cancelling a PAID order is refund-first (backend #513): the same cancel call
+// requests a full refund and answers 200 only once it is verified. Until then it
+// answers 409 and the order stays PAID; calling it again later completes the
+// cancellation without sending a second refund.
 // Browsing-only release (config/release.js): no admin cancellation at all,
-// whatever the order status. Independent of PAID_CANCELLATION_ENABLED. The
+// whatever the order status. The
 // backend authorizes and enforces this on its own (#505, COMMERCE_ENABLED).
 const ADMIN_CANCELLATION_ENABLED = PURCHASING_ENABLED;
-const CANCELLABLE_STATUSES = new Set(PAID_CANCELLATION_ENABLED ? ['PENDING_PAYMENT', 'PAID'] : ['PENDING_PAYMENT']);
+const CANCELLABLE_STATUSES = new Set(['PENDING_PAYMENT', 'PAID']);
 
 const Payments = ({ order }) => {
   const state = useAsync(() => getOrderPayments(order.id), [order.id]);
@@ -51,7 +51,12 @@ const Payments = ({ order }) => {
             </table>
             {order.status === 'CANCELLED' && received && (
               <p className="admin-msg is-error">
-                This cancelled order has a received payment with no refund recorded. Cancellation does not start a refund in the current backend.
+                This cancelled order has a received payment with no refund recorded. Check it with the payment provider.
+              </p>
+            )}
+            {ADMIN_CANCELLATION_ENABLED && order.status === 'PAID' && payments.length === 1 && payments[0].status === 'REFUNDED' && (
+              <p className="admin-msg is-error">
+                The payment is refunded but the order is not cancelled yet. Use Cancel order to finish.
               </p>
             )}
           </>
@@ -62,6 +67,7 @@ const Payments = ({ order }) => {
 };
 
 const OrderActions = ({ order, onDone }) => {
+  const paid = order.status === 'PAID';
   const [mode, setMode] = useState(null); // processing | ship | cancel
   const [form, setForm] = useState({ note: '', trackingNumber: '', trackingCarrier: '', reason: '' });
   const [busy, setBusy] = useState(false);
@@ -78,7 +84,13 @@ const OrderActions = ({ order, onDone }) => {
       setMode(null);
       onDone({ ok: true, text: okText }, updated);
     } catch (e) {
-      onDone({ ok: false, text: errorText(e) }, null);
+      const unresolved = mode === 'cancel' && paid && e.status === 409;
+      onDone({
+        ok: false,
+        text: unresolved
+          ? `${errorText(e)}. Order ${order.orderNumber} is not cancelled. Check its payment status; if a refund is pending, cancel again after it is confirmed.`
+          : errorText(e),
+      }, null);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -105,11 +117,6 @@ const OrderActions = ({ order, onDone }) => {
       {!ADMIN_CANCELLATION_ENABLED && (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') && (
         <p className="admin-muted">
           Order cancellation is disabled while online ordering is off (browsing-only release).
-        </p>
-      )}
-      {ADMIN_CANCELLATION_ENABLED && order.status === 'PAID' && !PAID_CANCELLATION_ENABLED && (
-        <p className="admin-muted">
-          Paid orders cannot be cancelled here yet: cancellation does not start a refund until refund-first handling is in place (backend #463).
         </p>
       )}
 
@@ -142,11 +149,13 @@ const OrderActions = ({ order, onDone }) => {
       {cancellable && mode === 'cancel' && (
         <div className="admin-form" style={{ marginTop: 12 }} role="alertdialog" aria-label={`Cancel order ${order.orderNumber}`}>
           <p className="admin-span admin-msg is-error">
-            Cancel order {order.orderNumber}? Stock is released. A refund is not started automatically{order.status === 'PAID' ? ' — this order is paid' : ''}.
+            Cancel order {order.orderNumber}? {paid
+              ? `This order is paid. A full refund of ${formatMoney(order.totalAmount)} is requested first; the order is cancelled and stock released only after the refund is confirmed.`
+              : 'Stock is released. This order is unpaid, so there is nothing to refund.'}
           </p>
           <label className="admin-span">Reason (optional, max 500)<input value={form.reason} maxLength={500} onChange={set('reason')} /></label>
           <div className="admin-actions admin-span">
-            <button type="button" className="admin-btn" disabled={busy} onClick={() => cancellable && run(() => cancelAdminOrder(order.id, form.reason.trim()), `Order ${order.orderNumber} cancelled.`)}>Yes, cancel order</button>
+            <button type="button" className="admin-btn" disabled={busy} onClick={() => cancellable && run(() => cancelAdminOrder(order.id, form.reason.trim()), paid ? `Order ${order.orderNumber} cancelled and refunded.` : `Order ${order.orderNumber} cancelled.`)}>Yes, cancel order</button>
             <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode(null)}>Keep order</button>
           </div>
         </div>
@@ -162,6 +171,7 @@ export const AdminOrders = () => {
   const [open, setOpen] = useState(null);
   const [updated, setUpdated] = useState({}); // id -> order returned by a mutation
   const [message, setMessage] = useState(null);
+  const [attempt, setAttempt] = useState(0); // refetches payments after a failed action
 
   // Mutation results only overlay the current list; any refetch replaces them.
   const setFilter = (k) => (e) => {
@@ -180,6 +190,7 @@ export const AdminOrders = () => {
       setUpdated((u) => ({ ...u, [order.id]: order }));
     } else {
       setUpdated({});
+      setAttempt((n) => n + 1);
       state.reload(); // the status may have changed underneath
     }
   };
@@ -229,7 +240,7 @@ export const AdminOrders = () => {
                                 )}
                                 <OrderActions order={o} onDone={handleDone} />
                                 <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Payments</h3>
-                                <Payments key={o.status} order={o} />
+                                <Payments key={`${o.status}-${attempt}`} order={o} />
                               </td>
                             </tr>
                           )}

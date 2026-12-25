@@ -38,7 +38,8 @@ export const shipOrder = (id, { trackingNumber, trackingCarrier }) =>
   api.post(`/admin/orders/${id}/tracking`, { trackingNumber, trackingCarrier });
 // SHIPPED -> DELIVERED.
 export const deliverOrder = (id) => api.post(`/admin/orders/${id}/deliver`);
-// PENDING_PAYMENT / PAID -> CANCELLED (stock released). Does not start a refund.
+// PENDING_PAYMENT / PAID -> CANCELLED (stock released). PAID is refund-first: 200 only after a
+// verified full refund, otherwise 409 and the order stays PAID (safe to call again).
 // While purchasing is disabled (config/release.js) it rejects without any request.
 export const cancelAdminOrder = (id, reason) =>
   !PURCHASING_ENABLED
