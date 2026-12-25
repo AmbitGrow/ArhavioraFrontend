@@ -2,10 +2,11 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRightIcon } from '../../components/Icons/Icons';
 import { StatusPanel } from '../../components/StatusPanel/StatusPanel';
-import { formatMoney, formatCartTitle, flatTitle } from '../../utils/currency';
+import { formatCartTitle, flatTitle } from '../../utils/currency';
 import { LiveGiftBox } from '../../components/GiftBoxLines/GiftBoxLines';
 import { useGiftBoxTemplates } from '../../features/giftbox/giftBoxUtils';
 import { PURCHASING_DISABLED_MESSAGE, PURCHASING_ENABLED } from '../../config/release';
+import { formatCartMoney } from '../../features/cart/cartUtils';
 import './Cart.css';
 import { useSeo } from '../../hooks/useSeo';
 
@@ -24,7 +25,7 @@ export const Cart = ({
   useSeo({ title: 'Cart', noindex: true });
   const navigate = useNavigate();
   const handleProceedToCheckout = () => {
-    if (!PURCHASING_ENABLED) return;
+    if (!PURCHASING_ENABLED || cart?.hasStalePersonalization) return;
     if (onProceedToCheckout) {
       onProceedToCheckout();
       return;
@@ -170,6 +171,13 @@ export const Cart = ({
                         Personalization : <span>{item.personalization}</span>
                       </p>
                     ) : null}
+                    {item.isStale ? (
+                      <p className="cart-item-meta" role="alert">
+                        This personalization no longer fits this product. Remove the item, then{' '}
+                        {item.productSlug ? <Link to={`/product/${item.productSlug}`}>add it again</Link> : 'add it again'}{' '}
+                        with updated personalization.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -206,7 +214,7 @@ export const Cart = ({
                 </div>
 
                 <div className="cart-col-price">
-                  <span className="cart-item-price">{formatMoney(item.unitPrice)}</span>
+                  <span className="cart-item-price">{formatCartMoney(item.unitPrice)}</span>
                 </div>
               </li>
             ))}
@@ -240,19 +248,25 @@ export const Cart = ({
             <div className="cart-summary-rows">
               <div className="cart-summary-row">
                 <span>Subtotal</span>
-                <span>{formatMoney(cart.itemsSubtotal)}</span>
+                <span>{formatCartMoney(cart.itemsSubtotal)}</span>
               </div>
               {cart.giftBoxCount > 0 && (
                 <div className="cart-summary-row">
                   <span>Gift boxes</span>
-                  <span>{formatMoney(cart.giftBoxesSubtotal)}</span>
+                  <span>{formatCartMoney(cart.giftBoxesSubtotal)}</span>
                 </div>
               )}
               <div className="cart-summary-row cart-summary-total">
                 <span>Total</span>
-                <span className="cart-total-value">{formatMoney(cart.total)}</span>
+                <span className="cart-total-value">{formatCartMoney(cart.total)}</span>
               </div>
             </div>
+
+            {cart.hasStalePersonalization && (
+              <p id="cart-stale-note" role="alert" style={{ fontSize: 13, color: '#9A3644', margin: '0 0 12px' }}>
+                Some personalization needs updating before you can check out. Correct or remove the marked items.
+              </p>
+            )}
 
             <p role="note" style={{ fontSize: 13, color: '#7A7770', margin: '0 0 12px' }}>
               Shipping and the final total are confirmed at checkout.
@@ -262,7 +276,8 @@ export const Cart = ({
               <button
                 type="button"
                 className="cart-checkout-btn"
-                disabled={busy}
+                disabled={busy || cart.hasStalePersonalization}
+                aria-describedby={cart.hasStalePersonalization ? 'cart-stale-note' : undefined}
                 onClick={handleProceedToCheckout}
               >
                 PROCEED TO CHECKOUT

@@ -1,3 +1,5 @@
+import { formatMoney } from '../../utils/currency.js';
+
 export const DEFAULT_CART_THUMB = '/assets/images/products/bestseller_1.png';
 
 // Prefer current server-side presentation metadata. The local display cache
@@ -37,6 +39,12 @@ export const clearDisplay = () => {
   }
 };
 
+export const STALE_PERSONALIZATION = 'STALE_PERSONALIZATION';
+
+// The backend sends null for a price it cannot compute (stale personalization).
+// Null must never be shown or counted as zero.
+export const formatCartMoney = (value) => (value === null ? 'Unavailable' : formatMoney(value));
+
 // Backend cart -> view model. Prices stay as the backend's decimal strings.
 export const toCartView = (cart) => {
   const display = loadDisplay();
@@ -48,6 +56,7 @@ export const toCartView = (cart) => {
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       lineTotal: item.lineTotal,
+      isStale: item.pricingStatus === STALE_PERSONALIZATION,
       title: item.productName || d.title || 'Product',
       imageUrl: item.imageUrl === undefined ? d.imageUrl || DEFAULT_CART_THUMB : item.imageUrl,
       productSlug: item.productSlug || d.productSlug || null,
@@ -62,9 +71,10 @@ export const toCartView = (cart) => {
     // Backend gift boxes as returned (ids, quantities, backend prices).
     giftBoxes: cart?.giftBoxes || [],
     giftBoxCount: (cart?.giftBoxes || []).length,
-    itemsSubtotal: cart?.itemsSubtotal ?? '0.00',
-    giftBoxesSubtotal: cart?.giftBoxesSubtotal ?? '0.00',
-    total: cart?.total ?? '0.00',
+    hasStalePersonalization: cart?.hasStalePersonalization === true,
+    itemsSubtotal: cart?.itemsSubtotal === undefined ? '0.00' : cart.itemsSubtotal,
+    giftBoxesSubtotal: cart?.giftBoxesSubtotal === undefined ? '0.00' : cart.giftBoxesSubtotal,
+    total: cart?.total === undefined ? '0.00' : cart.total,
   };
 };
 
