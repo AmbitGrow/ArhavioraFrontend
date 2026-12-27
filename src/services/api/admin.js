@@ -45,7 +45,7 @@ export const cancelAdminOrder = (id, reason) =>
   !PURCHASING_ENABLED
     ? Promise.reject(new ApiError({ message: 'Order cancellation is disabled while online ordering is off.' }))
     : api.post(`/admin/orders/${id}/cancel`, reason ? { reason } : undefined);
-// -> { payments: [{ id, provider, providerPaymentId, amount, currency, status, failureReason, createdAt, updatedAt }] }
+// -> { payments: [{ id, provider, providerPaymentId, amount, currency, status, failureReason, refundStatus, createdAt, updatedAt }] }
 export const getOrderPayments = (orderId) => api.get(`/payments/${orderId}`);
 
 // ── Customers (CUST) ───────────────────────────────────────────────────────

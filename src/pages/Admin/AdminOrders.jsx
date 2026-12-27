@@ -10,6 +10,7 @@ import {
 } from '../../services/api/admin';
 import { formatMoney } from '../../utils/currency';
 import { PURCHASING_ENABLED } from '../../config/release';
+import { blocksFulfilment, refundLabel } from '../../features/admin/refundState';
 import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, formatDateTime, statusText } from './adminShared';
 
 // Order Management (ORDER-007). Transitions follow the backend matrix:
@@ -27,13 +28,13 @@ import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, forma
 const ADMIN_CANCELLATION_ENABLED = PURCHASING_ENABLED;
 const CANCELLABLE_STATUSES = new Set(['PENDING_PAYMENT', 'PAID']);
 
-const Payments = ({ order }) => {
-  const state = useAsync(() => getOrderPayments(order.id), [order.id]);
+const Payments = ({ order, state }) => {
   return (
     <Loading state={state} label="Loading payments…">
       {({ payments }) => {
         if (payments.length === 0) return <p className="admin-muted">No payment attempts.</p>;
-        const received = payments.some((p) => p.status === 'SUCCEEDED');
+        const received = payments.some((p) => p.status === 'SUCCEEDED' && !p.refundStatus);
+        const has = (refundStatus) => payments.some((p) => p.refundStatus === refundStatus);
         return (
           <>
             <table className="admin-table">
@@ -42,13 +43,24 @@ const Payments = ({ order }) => {
                 {payments.map((p) => (
                   <tr key={p.id}>
                     <td>{p.provider}<br /><span className="admin-muted">{p.providerPaymentId || '—'}</span></td>
-                    <td>{statusText(p.status)}{p.failureReason ? <><br /><span className="admin-muted">{p.failureReason}</span></> : null}</td>
+                    <td>{statusText(p.status)}{refundLabel(p.refundStatus) ? <><br /><strong>{refundLabel(p.refundStatus)}</strong></> : null}{p.failureReason ? <><br /><span className="admin-muted">{p.failureReason}</span></> : null}</td>
                     <td>{formatMoney(p.amount)}</td>
                     <td>{formatDateTime(p.updatedAt)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {has('PENDING') && (
+              <p className="admin-msg is-error" role="status">
+                A refund is pending provider confirmation.
+                {ADMIN_CANCELLATION_ENABLED && order.status === 'PAID' ? ' Use Cancel order to check it again; a second refund is not sent.' : ''}
+              </p>
+            )}
+            {has('FAILED') && (
+              <p className="admin-msg is-error" role="alert">
+                A refund failed and needs manual review with the payment provider. Cancelling again will not send a new refund.
+              </p>
+            )}
             {order.status === 'CANCELLED' && received && (
               <p className="admin-msg is-error">
                 This cancelled order has a received payment with no refund recorded. Check it with the payment provider.
@@ -66,7 +78,9 @@ const Payments = ({ order }) => {
   );
 };
 
-const OrderActions = ({ order, onDone }) => {
+// fulfilment: 'ok' | 'blocked' | 'unknown' (payments not loaded yet or failed).
+const OrderActions = ({ order, fulfilment, onDone }) => {
+  const canFulfil = fulfilment === 'ok';
   const paid = order.status === 'PAID';
   const [mode, setMode] = useState(null); // processing | ship | cancel
   const [form, setForm] = useState({ note: '', trackingNumber: '', trackingCarrier: '', reason: '' });
@@ -103,9 +117,9 @@ const OrderActions = ({ order, onDone }) => {
   return (
     <div>
       <div className="admin-actions">
-        {order.status === 'PAID' && <button type="button" className="admin-btn" disabled={busy} onClick={() => setMode('processing')}>Mark processing</button>}
-        {order.status === 'PROCESSING' && <button type="button" className="admin-btn" disabled={busy} onClick={() => setMode('ship')}>Add tracking &amp; ship</button>}
-        {order.status === 'SHIPPED' && (
+        {canFulfil && order.status === 'PAID' && <button type="button" className="admin-btn" disabled={busy} onClick={() => setMode('processing')}>Mark processing</button>}
+        {canFulfil && order.status === 'PROCESSING' && <button type="button" className="admin-btn" disabled={busy} onClick={() => setMode('ship')}>Add tracking &amp; ship</button>}
+        {canFulfil && order.status === 'SHIPPED' && (
           <button type="button" className="admin-btn" disabled={busy} onClick={() => run(() => deliverOrder(order.id), `Order ${order.orderNumber} marked delivered.`)}>
             {busy ? 'Saving…' : 'Mark delivered'}
           </button>
@@ -114,13 +128,16 @@ const OrderActions = ({ order, onDone }) => {
           <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setMode('cancel')}>Cancel order</button>
         )}
       </div>
+      {fulfilment === 'blocked' && ['PAID', 'PROCESSING', 'SHIPPED'].includes(order.status) && (
+        <p className="admin-muted">Fulfilment is unavailable while this order has an unresolved or completed refund.</p>
+      )}
       {!ADMIN_CANCELLATION_ENABLED && (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') && (
         <p className="admin-muted">
           Order cancellation is disabled while online ordering is off (browsing-only release).
         </p>
       )}
 
-      {mode === 'processing' && (
+      {canFulfil && mode === 'processing' && (
         <div className="admin-form" style={{ marginTop: 12 }}>
           <label className="admin-span">Note (optional, max 500)<input value={form.note} maxLength={500} onChange={set('note')} /></label>
           <div className="admin-actions admin-span">
@@ -129,7 +146,7 @@ const OrderActions = ({ order, onDone }) => {
           </div>
         </div>
       )}
-      {mode === 'ship' && (
+      {canFulfil && mode === 'ship' && (
         <div className="admin-form" style={{ marginTop: 12 }}>
           <label>Tracking number<input value={form.trackingNumber} maxLength={100} onChange={set('trackingNumber')} /></label>
           <label>Carrier<input value={form.trackingCarrier} maxLength={100} onChange={set('trackingCarrier')} /></label>
@@ -161,6 +178,20 @@ const OrderActions = ({ order, onDone }) => {
         </div>
       )}
     </div>
+  );
+};
+
+// One payment-history read drives both the payments table and the actions.
+const OrderDetail = ({ order, onDone }) => {
+  const state = useAsync(() => getOrderPayments(order.id), [order.id]);
+  const fulfilment =
+    state.loading || !state.data ? 'unknown' : blocksFulfilment(state.data.payments) ? 'blocked' : 'ok';
+  return (
+    <>
+      <OrderActions order={order} fulfilment={fulfilment} onDone={onDone} />
+      <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Payments</h3>
+      <Payments order={order} state={state} />
+    </>
   );
 };
 
@@ -238,9 +269,7 @@ export const AdminOrders = () => {
                                 {o.trackingNumber && (
                                   <p className="admin-muted">Tracking: {o.trackingCarrier} · {o.trackingNumber}{o.shippedAt ? ` · shipped ${formatDateTime(o.shippedAt)}` : ''}{o.deliveredAt ? ` · delivered ${formatDateTime(o.deliveredAt)}` : ''}</p>
                                 )}
-                                <OrderActions order={o} onDone={handleDone} />
-                                <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Payments</h3>
-                                <Payments key={`${o.status}-${attempt}`} order={o} />
+                                <OrderDetail key={`${o.id}-${o.status}-${attempt}`} order={o} onDone={handleDone} />
                               </td>
                             </tr>
                           )}
