@@ -5,7 +5,7 @@ import { PURCHASING_ENABLED } from '../../config/release';
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
 // Only routes that exist are wrapped here: there is no admin order-detail,
-// inventory, product-image or product/category active-state HTTP route.
+// product-image or product/category active-state HTTP route.
 
 const clean = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -60,6 +60,11 @@ export const reactivateCustomer = (id) => api.patch(`/customers/${id}/reactivate
 // compareAtPrice?, isFeatured?, isPersonalizable?, personalizationMaxCharacters?,
 // personalizationBaseCharge?, personalizationPricePerCharacter?, metaTitle?,
 // metaDescription? } (update is partial). -> { product }
+// Includes inactive products, products without an active variant and out-of-stock ones.
+// { page, limit, search? (name or SKU), categoryId?, isActive? } -> { products: [{ ..., category, primaryImageUrl }], pagination }
+export const listAdminProducts = (params) => api.get('/admin/products', { params: clean(params) });
+// -> { product: { ..., category, variants: [all, with isActive and stockQuantity], images } }
+export const getAdminProduct = (productId) => api.get(`/admin/products/${productId}`);
 export const createProduct = (body) => api.post('/products', body);
 export const updateProduct = (id, body) => api.patch(`/products/${id}`, body);
 // Variant: { sku, attributes: { name: value }, priceOverride?, compareAtPriceOverride? } -> { variant }
@@ -67,6 +72,13 @@ export const createVariant = (productId, body) => api.post(`/products/${productI
 export const updateVariant = (variantId, body) => api.patch(`/products/variants/${variantId}`, body);
 export const deactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/deactivate`);
 export const reactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/reactivate`);
+// ── Inventory (INV) ────────────────────────────────────────────────────────
+// Both take a ProductVariant id -> { productVariantId, stockQuantity, inventoryLog }
+export const restockVariant = (variantId, { quantity, note }) =>
+  api.post(`/inventory/variants/${variantId}/restock`, { quantity, ...(note ? { note } : {}) });
+// Signed, non-zero correction; the server rejects a change that would leave stock negative.
+export const adjustStock = (variantId, { changeQuantity, note }) =>
+  api.post(`/inventory/variants/${variantId}/adjust`, { changeQuantity, ...(note ? { note } : {}) });
 // Category: create { name, description?, parentId?, displayOrder? }; update { name?, description? }. -> { category }
 export const createCategory = (body) => api.post('/categories', body);
 export const updateCategory = (id, body) => api.patch(`/categories/${id}`, body);
