@@ -391,6 +391,7 @@
    --coll-card-w: calc((100% - 3 * var(--coll-gap) - var(--coll-peek)) / 4);
    display: flex;
    gap: var(--coll-gap);
+   justify-content: safe center;
    margin-top: 48px;
    overflow-x: auto;
    scroll-snap-type: x mandatory;
@@ -471,7 +472,6 @@
    position: absolute;
    left: 0;
    top: 0;
-   width: calc(4 / 7 * 100%);
    height: 100%;
    background: #BCD8EC;
    border-radius: 2px;

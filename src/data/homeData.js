@@ -1,35 +1,33 @@
 export const heroSlides = [
   {
-    image: '/assets/images/hero/hero_mother_baby.png',
+    image: '/assets/images/hero/hero_mother_baby.webp',
     title: 'Made Just For Their Little World',
     subtitle: 'Every baby deserves something special. Arhaviora creates premium, personalized products.',
     ctaText: 'Start Personalizing',
-    ctaLink: '/shop?category=personalized'
+    ctaLink: '/#personalizer-section'
   },
   {
-    image: '/assets/images/collections/baby_essentials.png',
+    image: '/assets/images/collections/baby_essentials.webp',
     title: 'Crafted with Love, Designed to Last',
     subtitle: 'Explore our collection of hand-crafted premium products made with organic baby-safe cotton.',
     ctaText: 'Shop Gift Sets',
-    ctaLink: '/shop?category=gifts'
+    ctaLink: '/shop?category=baby-shower-gifts'
   },
   {
-    image: '/assets/images/collections/baby_clothing.png',
+    image: '/assets/images/collections/baby_clothing.webp',
     title: 'Cozy Essentials for Every Milestone',
     subtitle: 'Wrap your little ones in the softest blankets and custom clothing personalized just for them.',
     ctaText: 'Explore Clothing',
-    ctaLink: '/shop?category=clothing'
+    ctaLink: '/shop?search=clothing'
   }
 ];
 
+// Only product groups the live catalogue can show: real category slugs, or a
+// search where the group exists without its own category.
 export const collections = [
-  { id: 'c1', title: 'Baby\nEssentials', link: '/shop?category=essentials', image: '/assets/images/collections/baby_essentials.png' },
-  { id: 'c2', title: 'Baby\nClothing', link: '/shop?category=clothing', image: '/assets/images/collections/baby_clothing.png', featured: true },
-  { id: 'c3', title: 'New Born\nEssentials', link: '/shop?category=newborn', image: '/assets/images/collections/newborn_essentials.png' },
-  { id: 'c4', title: 'Diaper Caddy\nOrganizer', link: '/shop?category=diapercaddy', image: '/assets/images/collections/diaper_caddy.png' },
-  { id: 'c5', title: 'Baby Shower\nGifts', link: '/shop?category=gifts', image: '/assets/images/collections/baby_shower_gifts.png' },
-  { id: 'c6', title: 'Maternity\nClothing', link: '/shop?category=maternity', image: '/assets/images/collections/maternity_clothing.png' },
-  { id: 'c7', title: 'Nursery\nEssentials', link: '/shop?category=nursery', image: '/assets/images/collections/nursery_essentials.png' },
+  { id: 'c2', title: 'Baby\nClothing', link: '/shop?search=clothing', image: '/assets/images/collections/baby_clothing.webp', featured: true },
+  { id: 'c3', title: 'New Born\nEssentials', link: '/shop?category=new-born-essentials', image: '/assets/images/collections/newborn_essentials.webp' },
+  { id: 'c5', title: 'Baby Shower\nGifts', link: '/shop?category=baby-shower-gifts', image: '/assets/images/collections/baby_shower_gifts.webp' },
 ];
 
 export const promiseItems = [

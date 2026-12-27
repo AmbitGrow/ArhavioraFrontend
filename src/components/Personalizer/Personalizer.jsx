@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { StarIcon, HeartIcon, GiftIcon, TruckIcon, ShieldCheckIcon } from '../Icons/Icons';
 import './Personalizer.css';
 
@@ -85,9 +84,10 @@ export const Personalizer = ({
 
           <div className="pers-canvas-wrap">
             <img
-              src="/assets/images/personalizer/blanket_canvas.png"
+              src="/assets/images/personalizer/blanket_canvas.webp"
               alt="Personalized Blanket Preview"
               className="pers-canvas-img"
+              loading="lazy"
             />
             <div
               className="pers-text-overlay"
@@ -135,11 +135,6 @@ export const Personalizer = ({
             </div>
           </div>
 
-          <div className="pers-cta">
-            <Link to="/shop?category=personalized" className="pers-btn-rose">
-              All Personalized Products <span className="pers-btn-icon-circle"><img src="/assets/icons/right_arrow.png" alt="Arrow" width="28" height="28" style={{ display: 'block' }} /></span>
-            </Link>
-          </div>
         </>
       )}
     </section>

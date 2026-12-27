@@ -115,6 +115,7 @@ export const ProductDetails = ({ onAddToCart, onToggleWishlist, wishlist = [] })
       quantity,
       personalizationText: babyName,
       category: product.category?.name || '',
+      categorySlug: product.category?.slug || '',
       variantLabel: product.variants.length > 1 ? variantLabel(variant) : '',
     });
   };

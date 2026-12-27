@@ -63,12 +63,8 @@ export const Footer = () => {
             <div className="footer-links-col">
               <h5 className="footer-col-title">Shop</h5>
               <ul className="footer-links-list">
-                <li><Link to="/shop?category=personalized">Personalized Gifts</Link></li>
-                <li><Link to="/shop?category=clothing">Baby Clothing</Link></li>
-                <li><Link to="/shop?category=maternity">Maternity Dresses</Link></li>
-                <li><Link to="/shop?category=nursery">Nursery Essentials</Link></li>
+                <li><Link to="/shop?search=clothing">Baby Clothing</Link></li>
                 <li><Link to="/gift-boxes">Gift Boxes</Link></li>
-                <li><Link to="/shop?category=bestsellers">Best Sellers</Link></li>
               </ul>
             </div>
 
