@@ -81,7 +81,7 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
               )}
             </div>
 
-            <Link to="/shop?category=collections" className="nav-item-link">
+            <Link to="/#collections" className="nav-item-link">
               <span>Collections</span>
               <ChevronDownIcon size={12} color="#6E6862" />
             </Link>
@@ -171,7 +171,7 @@ export const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
                 <Link key={c.id} to={`/shop?category=${c.slug}`} className="mobile-sub-link" onClick={() => setMobileMenuOpen(false)}>{c.name}</Link>
               ))}
             </div>
-            <Link to="/shop?category=collections" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Collections</Link>
+            <Link to="/#collections" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Collections</Link>
             <Link to="/#personalizer-section" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Personalize</Link>
             <Link to="/gift-boxes" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>Gift Guide</Link>
             {/* The footer's link columns are hidden below 640px, so these pages are reachable here on phones. */}

@@ -24,6 +24,7 @@ export const rememberDisplay = (productVariantId, details) => {
       productSlug: details.productSlug || '',
       option: details.variantLabel || '',
       category: details.category || '',
+      categorySlug: details.categorySlug || '',
     };
     localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(all));
   } catch {
@@ -62,6 +63,7 @@ export const toCartView = (cart) => {
       productSlug: item.productSlug || d.productSlug || null,
       option: d.option || '',
       category: d.category || '',
+      categorySlug: d.categorySlug || '',
       personalization: item.personalizationText || '',
     };
   });
