@@ -92,6 +92,8 @@ export const Cart = ({
 
   const firstItem = cartItems[0];
   const categoryLabel = firstItem?.category;
+  // Entries cached before categorySlug existed have a label only: no link to guess.
+  const categorySlug = firstItem?.categorySlug;
   const productHref = firstItem?.productSlug ? `/product/${firstItem.productSlug}` : '/shop';
 
   return (
@@ -103,12 +105,13 @@ export const Cart = ({
         {categoryLabel ? (
           <>
             <ChevronRightIcon size={14} className="cart-bc-chevron" />
-            <Link
-              to={`/shop?category=${encodeURIComponent(categoryLabel)}`}
-              className="cart-bc-link"
-            >
-              {categoryLabel}
-            </Link>
+            {categorySlug ? (
+              <Link to={`/shop?category=${encodeURIComponent(categorySlug)}`} className="cart-bc-link">
+                {categoryLabel}
+              </Link>
+            ) : (
+              <span className="cart-bc-link">{categoryLabel}</span>
+            )}
           </>
         ) : null}
         {firstItem?.title ? (
