@@ -1,27 +1,28 @@
 import React, { useRef, useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
-import { getProductBySlug, listCategories, listProducts } from '../../services/api/catalogue';
+import { listCategories } from '../../services/api/catalogue';
 import {
+  adjustStock,
   createProduct,
   createVariant,
   deactivateVariant,
+  getAdminProduct,
+  listAdminProducts,
   reactivateVariant,
+  restockVariant,
   updateProduct,
   updateVariant,
 } from '../../services/api/admin';
 import { formatMoney } from '../../utils/currency';
 import { Loading, Message, Pager, errorText } from './adminShared';
 
-// Product Management over the existing PROD contracts: create/update products
-// (prices, compare-at, featured, baby-name personalization configuration, SEO
-// meta) and create/update/deactivate variants. The backend exposes no admin
-// product list, product read, image, inventory or product active-state route,
-// so products are found through the public catalogue (active, purchasable only).
+// Product Management over the existing PROD and INV contracts: list and read every
+// product (including inactive), create/update products (prices, compare-at,
+// featured, baby-name personalization configuration, SEO meta),
+// create/update/deactivate/reactivate variants and restock or correct stock.
 
 const MISSING_CONTRACTS = [
-  'an admin product list including inactive products; the public product read omits the product-level compare-at price',
-  'product images (upload exists at /media/upload, but nothing attaches an image to a product)',
-  'inventory / stock adjustment',
+  'product images (upload exists at /media/upload, but no route attaches an image to a product)',
   'product and category activate / deactivate',
 ];
 
@@ -159,7 +160,52 @@ const ProductForm = ({ initial, categories, onSaved, submitLabel }) => {
   );
 };
 
-const VariantRow = ({ variant, onChanged, onDeactivated }) => {
+const StockControl = ({ variant, onChanged }) => {
+  const [quantity, setQuantity] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const inFlight = useRef(false);
+  const amount = /^-?\d+$/.test(quantity.trim()) ? Number(quantity) : null;
+
+  const run = async (request) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await request();
+      setMessage({ ok: true, text: `Stock is now ${res.stockQuantity}.` });
+      setQuantity('');
+      setNote('');
+      onChanged();
+    } catch (err) {
+      // The request may still have been applied (for example a lost response): reload before retrying.
+      setMessage({ ok: false, text: errorText(err) });
+      onChanged();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (variant.stockQuantity === null) return <span className="admin-muted">No inventory record</span>;
+
+  return (
+    <div>
+      <span>In stock: <strong>{variant.stockQuantity}</strong></span>
+      <input inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="Quantity" aria-label={`Stock quantity for ${variant.sku}`} />
+      <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" aria-label={`Stock note for ${variant.sku}`} />
+      <div className="admin-actions">
+        <button type="button" className="admin-btn is-outline" disabled={busy || !(amount > 0)} onClick={() => run(() => restockVariant(variant.id, { quantity: amount, note: note.trim() }))}>Restock (add)</button>
+        <button type="button" className="admin-btn is-outline" disabled={busy || !amount} onClick={() => run(() => adjustStock(variant.id, { changeQuantity: amount, note: note.trim() }))}>Adjust (+/−)</button>
+      </div>
+      <Message value={message} />
+    </div>
+  );
+};
+
+const VariantRow = ({ variant, onChanged, onStockChanged }) => {
   const [form, setForm] = useState({ sku: variant.sku, attributes: attributesText(variant.attributes), priceOverride: '', compareAtPriceOverride: '' });
   const [clear, setClear] = useState({ price: false, compare: false });
   const [busy, setBusy] = useState(false);
@@ -200,7 +246,10 @@ const VariantRow = ({ variant, onChanged, onDeactivated }) => {
 
   return (
     <tr>
-      <td><input value={form.sku} onChange={set('sku')} aria-label="Variant SKU" /></td>
+      <td>
+        <input value={form.sku} onChange={set('sku')} aria-label="Variant SKU" />
+        <br /><span className="admin-muted">{[variant.isActive ? 'Active' : 'Inactive', variant.isDefault && 'default'].filter(Boolean).join(' · ')}</span>
+      </td>
       <td><input value={form.attributes} onChange={set('attributes')} placeholder="Size: 0-3m; Colour: Blue" aria-label="Variant attributes" /></td>
       <td>
         <span className="admin-muted">Now {formatMoney(variant.effectiveSellingPrice)}</span><br />
@@ -212,10 +261,15 @@ const VariantRow = ({ variant, onChanged, onDeactivated }) => {
         <input inputMode="decimal" value={form.compareAtPriceOverride} onChange={set('compareAtPriceOverride')} placeholder="New compare-at override" disabled={clear.compare} aria-label="Compare-at override" />
         <label className="admin-muted"><input type="checkbox" checked={clear.compare} onChange={(e) => setClear((c) => ({ ...c, compare: e.target.checked }))} /> Use product compare-at</label>
       </td>
+      <td><StockControl variant={variant} onChanged={onStockChanged} /></td>
       <td>
         <div className="admin-actions">
           <button type="button" className="admin-btn" disabled={busy} onClick={save}>Save</button>
-          <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => run(() => deactivateVariant(variant.id), 'Variant deactivated.', (v) => onDeactivated(v || variant))}>Deactivate</button>
+          {variant.isActive ? (
+            <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => run(() => deactivateVariant(variant.id), 'Variant deactivated.', () => onChanged(`Variant ${variant.sku} deactivated.`))}>Deactivate</button>
+          ) : (
+            <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => run(() => reactivateVariant(variant.id), 'Variant reactivated.', () => onChanged(`Variant ${variant.sku} reactivated.`))}>Reactivate</button>
+          )}
         </div>
         <Message value={message} />
       </td>
@@ -267,17 +321,22 @@ const NewVariant = ({ productId, onCreated }) => {
 };
 
 const ProductEditor = ({ listed, categories, onSaved }) => {
-  const [slug, setSlug] = useState(listed.slug);
-  const state = useAsync(() => getProductBySlug(slug), [slug]);
-  // Deactivated variants leave the public detail; keep them here so they can be reactivated this session.
-  const [deactivated, setDeactivated] = useState([]);
+  const state = useAsync(() => getAdminProduct(listed.id), [listed.id]);
   const [message, setMessage] = useState(null);
   // Held here: saving reloads the product, which remounts the form.
   const [saveMessage, setSaveMessage] = useState(null);
+  const reload = () => {
+    state.reload();
+    onSaved(); // the list shows price, category and flags too
+  };
 
   return (
     <Loading state={state} label="Loading product…">
       {({ product }) => {
+        // The public category list omits inactive categories; keep this product's own one selectable.
+        const options = categories.some((c) => c.id === product.categoryId) || !product.category
+          ? categories
+          : [...categories, { id: product.categoryId, name: product.category.name }];
         const initial = {
           ...emptyProduct,
           id: product.id,
@@ -285,7 +344,8 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
           name: product.name,
           description: product.description || '',
           categoryId: product.categoryId,
-          price: product.price ?? listed.price ?? '',
+          price: product.price,
+          compareAtPrice: product.compareAtPrice ?? '',
           isFeatured: Boolean(product.isFeatured),
           metaTitle: product.metaTitle || '',
           metaDescription: product.metaDescription || '',
@@ -296,69 +356,38 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
         };
         return (
           <div>
+            {!product.isActive && <p className="admin-msg is-error">This product is inactive and hidden from the store.</p>}
             <Message value={saveMessage} />
             <ProductForm
               key={JSON.stringify(initial)} // reset only when the backend values change
               initial={initial}
-              categories={categories}
+              categories={options}
               submitLabel="Save product"
-              onSaved={(p) => {
+              onSaved={() => {
                 setSaveMessage({ ok: true, text: `Product saved.` });
-                onSaved();
-                if (p.slug && p.slug !== slug) setSlug(p.slug);
-                else state.reload();
+                reload();
               }}
             />
-            <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Variants (active)</h3>
+            <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Variants and stock</h3>
             <Message value={message} />
             <div className="admin-table-wrap">
               <table className="admin-table">
-                <thead><tr><th>SKU</th><th>Attributes</th><th>Price</th><th>Compare-at</th><th /></tr></thead>
+                <thead><tr><th>SKU</th><th>Attributes</th><th>Price</th><th>Compare-at</th><th>Stock</th><th /></tr></thead>
                 <tbody>
                   {product.variants.map((v) => (
                     <VariantRow
-                      key={`${v.id}:${v.effectiveSellingPrice}:${v.sku}`}
+                      key={`${v.id}:${v.effectiveSellingPrice}:${v.sku}:${v.isActive}`}
                       variant={v}
                       onChanged={(text) => {
                         setMessage({ ok: true, text });
-                        state.reload();
+                        reload();
                       }}
-                      onDeactivated={(dv) => {
-                        setDeactivated((list) => [...list.filter((x) => x.id !== dv.id), { ...v, ...dv }]);
-                        setMessage({ ok: true, text: `Variant ${v.sku} deactivated.` });
-                        state.reload();
-                      }}
+                      onStockChanged={state.reload}
                     />
                   ))}
                 </tbody>
               </table>
             </div>
-            {deactivated.length > 0 && (
-              <>
-                <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Deactivated this session</h3>
-                {deactivated.map((v) => (
-                  <div key={v.id} className="admin-actions">
-                    <span>{v.sku}</span>
-                    <button
-                      type="button"
-                      className="admin-btn is-outline"
-                      onClick={async () => {
-                        try {
-                          await reactivateVariant(v.id);
-                          setDeactivated((list) => list.filter((x) => x.id !== v.id));
-                          setMessage({ ok: true, text: `Variant ${v.sku} reactivated.` });
-                          state.reload();
-                        } catch (err) {
-                          setMessage({ ok: false, text: errorText(err) });
-                        }
-                      }}
-                    >
-                      Reactivate
-                    </button>
-                  </div>
-                ))}
-              </>
-            )}
             <h3 style={{ fontSize: 14, margin: '20px 0 0' }}>Add a variant</h3>
             <NewVariant productId={product.id} onCreated={state.reload} />
           </div>
@@ -372,12 +401,11 @@ export const AdminProducts = () => {
   const categoriesState = useAsync(() => listCategories({ limit: 100 }), []);
   const categories = categoriesState.data?.categories || [];
   const [search, setSearch] = useState('');
-  const [query, setQuery] = useState({ search: '', categoryId: '' });
+  const [query, setQuery] = useState({ search: '', categoryId: '', isActive: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(null);
   const [creating, setCreating] = useState(false);
-  const state = useAsync(() => listProducts({ ...query, page, limit: 20 }), [query.search, query.categoryId, page]);
-  const categoryName = (id) => categories.find((c) => c.id === id)?.name || '—';
+  const state = useAsync(() => listAdminProducts({ ...query, page, limit: 20 }), [query.search, query.categoryId, query.isActive, page]);
 
   return (
     <>
@@ -395,9 +423,9 @@ export const AdminProducts = () => {
         </div>
         {creating && (
           <div style={{ marginTop: 12 }}>
-            <p className="admin-msg is-error">
-              New products start active with a default variant and a stock of 0. There is no stock or image endpoint yet,
-              so a new product cannot be bought until its inventory is set outside this portal.
+            <p className="admin-muted">
+              New products start active with a default variant and a stock of 0. After creating one, open it in the list
+              below to add stock. Images cannot be attached from this portal yet.
             </p>
             <ProductForm categories={categories} submitLabel="Create product" onSaved={() => state.reload()} />
           </div>
@@ -406,7 +434,7 @@ export const AdminProducts = () => {
 
       <div className="admin-card">
         <h2>Products</h2>
-        <p className="admin-muted">Lists active, purchasable products only (public catalogue).</p>
+        <p className="admin-muted">All products, including inactive and out-of-stock ones.</p>
         <form
           className="admin-filters"
           onSubmit={(e) => {
@@ -415,11 +443,18 @@ export const AdminProducts = () => {
             setPage(1);
           }}
         >
-          <label>Search<input value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+          <label>Search name or SKU<input value={search} onChange={(e) => setSearch(e.target.value)} /></label>
           <label>Category
             <select value={query.categoryId} onChange={(e) => { setQuery((q) => ({ ...q, categoryId: e.target.value })); setPage(1); }}>
               <option value="">All</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label>Status
+            <select value={query.isActive} onChange={(e) => { setQuery((q) => ({ ...q, isActive: e.target.value })); setPage(1); }}>
+              <option value="">All</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
             </select>
           </label>
           <button type="submit" className="admin-btn">Search</button>
@@ -438,9 +473,9 @@ export const AdminProducts = () => {
                         <React.Fragment key={p.id}>
                           <tr>
                             <td>{p.name}<br /><span className="admin-muted">{p.slug}</span></td>
-                            <td>{categoryName(p.categoryId)}</td>
+                            <td>{p.category?.name || '—'}</td>
                             <td>{formatMoney(p.price)}</td>
-                            <td>{[p.isFeatured && 'Featured', p.isPersonalizable && 'Baby name'].filter(Boolean).join(' · ') || '—'}</td>
+                            <td>{[!p.isActive && 'Inactive', p.isFeatured && 'Featured', p.isPersonalizable && 'Baby name'].filter(Boolean).join(' · ') || '—'}</td>
                             <td><button type="button" className="admin-btn is-outline" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Close' : 'Edit'}</button></td>
                           </tr>
                           {open === p.id && (
