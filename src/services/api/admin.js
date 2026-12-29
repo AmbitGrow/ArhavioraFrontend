@@ -4,8 +4,8 @@ import { PURCHASING_ENABLED } from '../../config/release';
 
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
-// Only routes that exist are wrapped here: there is no admin order-detail,
-// product-image or category active-state HTTP route.
+// Only routes that exist are wrapped here: there is no category active-state
+// HTTP route.
 
 const clean = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -76,6 +76,20 @@ export const createVariant = (productId, body) => api.post(`/products/${productI
 export const updateVariant = (variantId, body) => api.patch(`/products/variants/${variantId}`, body);
 export const deactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/deactivate`);
 export const reactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/reactivate`);
+// ── Product images (PROD-016) ──────────────────────────────────────────────
+// Upload stores the file -> { media: { url, ... } }; attach links it to a product.
+export const uploadMedia = (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post('/media/upload', form);
+};
+export const attachProductImage = (productId, body) => api.post(`/products/${productId}/images`, body);
+export const removeProductImage = (imageId) => api.delete(`/products/images/${imageId}`);
+// imageIds must be the product's complete current set, in the new order.
+export const reorderProductImages = (productId, imageIds) =>
+  api.patch(`/products/${productId}/images/reorder`, { imageIds });
+export const setPrimaryProductImage = (productId, imageId) =>
+  api.patch(`/products/${productId}/images/${imageId}/primary`);
 // ── Inventory (INV) ────────────────────────────────────────────────────────
 // Both take a ProductVariant id -> { productVariantId, stockQuantity, inventoryLog }
 export const restockVariant = (variantId, { quantity, note }) =>
