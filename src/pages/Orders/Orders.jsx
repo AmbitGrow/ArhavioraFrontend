@@ -42,6 +42,44 @@ const formatDate = (iso) => {
     : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+// Optional fields keep the page compatible with the earlier browsing-only API.
+export const OrderLifecycle = ({ order }) => {
+  const fields = [
+    ['Tracking number', order.trackingNumber],
+    ['Carrier', order.trackingCarrier],
+    ['Shipped', order.shippedAt ? formatDate(order.shippedAt) : null],
+    ['Delivered', order.deliveredAt ? formatDate(order.deliveredAt) : null],
+    ['Cancelled', order.cancelledAt ? formatDate(order.cancelledAt) : null],
+    ['Cancellation reason', order.cancellationReason],
+  ].filter(([, value]) => value);
+  const history = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  if (!fields.length && !history.length) return null;
+
+  return (
+    <section className="checkout-summary-card checkout-delivery-card" aria-labelledby="order-lifecycle-heading">
+      <h2 id="order-lifecycle-heading" className="checkout-card-label">Order updates</h2>
+      <div className="checkout-delivery-body" style={{ overflowWrap: 'anywhere' }}>
+        {fields.map(([label, value]) => (
+          <p key={label} className="checkout-delivery-line">{label}: {value}</p>
+        ))}
+        {history.length > 0 && (
+          <>
+            <h3 className="checkout-card-label">Status history</h3>
+            <ul className="status-list">
+              {history.map((entry, index) => (
+                <li key={index} className="checkout-delivery-line">
+                  {statusLabel(entry.fromStatus)} → {statusLabel(entry.toStatus)}
+                  {entry.createdAt && <> · {formatDate(entry.createdAt)}</>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
+
 const SignedOut = ({ from }) => (
   <StatusPanel
     title="Sign in to see your orders"
@@ -188,7 +226,7 @@ const CancelOrderControl = ({ order, onCancelled, onRejected }) => {
 const OrderDetail = ({ id }) => {
   const state = useAsync(() => getOrder(id), [id]);
   const [paid, setPaid] = useState(false);
-  // Order returned by a successful cancellation (same projection as getOrder).
+  // Latest authoritative order returned by payment confirmation or cancellation.
   const [latest, setLatest] = useState(null);
   const [cancelResult, setCancelResult] = useState(null); // { ok, message }
   // True while an in-page payment is in progress or awaiting confirmation.
@@ -216,7 +254,8 @@ const OrderDetail = ({ id }) => {
 
   const handleCancelled = (cancelled) => {
     setPaid(false);
-    setLatest(cancelled);
+    setLatest(null);
+    state.reload();
     setCancelResult({ ok: true, message: `Order ${cancelled.orderNumber} has been cancelled.` });
   };
   // On any failure the status may have changed (or the request may have gone
@@ -239,6 +278,8 @@ const OrderDetail = ({ id }) => {
           {showRefundStatus && <RefundStatus orderId={order.id} />}
         </div>
       </div>
+
+      <OrderLifecycle order={order} />
 
       {cancelResult && (
         <p
