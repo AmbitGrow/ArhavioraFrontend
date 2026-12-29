@@ -1,12 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
-import { listCategories } from '../../services/api/catalogue';
-import { createCategory, updateCategory } from '../../services/api/admin';
+import { createCategory, listAdminCategories, updateCategory } from '../../services/api/admin';
 import { Loading, Message, Pager, errorText } from './adminShared';
 
 // Categories (CAT): create (name 2-100, description <= 1000, parent, display
-// order) and rename / describe. The backend has no category activate/deactivate
-// or reorder route, and the public list shows active categories only.
+// order) and rename / describe. Lists active and inactive categories. The
+// backend has no category activate/deactivate or reorder route yet.
 
 const CategoryRow = ({ category, parentName, onSaved }) => {
   const [editing, setEditing] = useState(false);
@@ -43,7 +42,7 @@ const CategoryRow = ({ category, parentName, onSaved }) => {
     <tr>
       <td>
         {editing ? <input value={form.name} maxLength={100} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} aria-label="Category name" /> : category.name}
-        <br /><span className="admin-muted">{category.slug}</span>
+        <br /><span className="admin-muted">{[category.slug, !category.isActive && 'Inactive'].filter(Boolean).join(' · ')}</span>
       </td>
       <td>{parentName || '—'}</td>
       <td>
@@ -73,7 +72,7 @@ const CategoryRow = ({ category, parentName, onSaved }) => {
 
 export const AdminCategories = () => {
   const [page, setPage] = useState(1);
-  const state = useAsync(() => listCategories({ page, limit: 50 }), [page]);
+  const state = useAsync(() => listAdminCategories({ page, limit: 50 }), [page]);
   const all = state.data?.categories || [];
   const [form, setForm] = useState({ name: '', description: '', parentId: '', displayOrder: '' });
   const [busy, setBusy] = useState(false);
@@ -125,7 +124,7 @@ export const AdminCategories = () => {
       </div>
       <div className="admin-card">
         <h2>Categories</h2>
-        <p className="admin-muted">Active categories only. Activation and reordering have no backend endpoint yet.</p>
+        <p className="admin-muted">All categories, including inactive ones. Activation and reordering have no backend endpoint yet.</p>
         <Loading state={state}>
           {(d) => (
             <>

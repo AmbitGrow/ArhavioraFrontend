@@ -5,7 +5,7 @@ import { PURCHASING_ENABLED } from '../../config/release';
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
 // Only routes that exist are wrapped here: there is no admin order-detail,
-// product-image or product/category active-state HTTP route.
+// product-image or category active-state HTTP route.
 
 const clean = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -69,6 +69,9 @@ export const getAdminProduct = (productId) => api.get(`/admin/products/${product
 export const createProduct = (body) => api.post('/products', body);
 export const updateProduct = (id, body) => api.patch(`/products/${id}`, body);
 // Variant: { sku, attributes: { name: value }, priceOverride?, compareAtPriceOverride? } -> { variant }
+// No body -> { product: { id, isActive } }. Repeating a call succeeds.
+export const deactivateProduct = (id) => api.patch(`/products/${id}/deactivate`);
+export const reactivateProduct = (id) => api.patch(`/products/${id}/reactivate`);
 export const createVariant = (productId, body) => api.post(`/products/${productId}/variants`, body);
 export const updateVariant = (variantId, body) => api.patch(`/products/variants/${variantId}`, body);
 export const deactivateVariant = (variantId) => api.patch(`/products/variants/${variantId}/deactivate`);
@@ -80,6 +83,8 @@ export const restockVariant = (variantId, { quantity, note }) =>
 // Signed, non-zero correction; the server rejects a change that would leave stock negative.
 export const adjustStock = (variantId, { changeQuantity, note }) =>
   api.post(`/inventory/variants/${variantId}/adjust`, { changeQuantity, ...(note ? { note } : {}) });
+// Active and inactive categories. { page, limit <= 100, isActive? } -> { categories, pagination }
+export const listAdminCategories = (params) => api.get('/admin/categories', { params: clean(params) });
 // Category: create { name, description?, parentId?, displayOrder? }; update { name?, description? }. -> { category }
 export const createCategory = (body) => api.post('/categories', body);
 export const updateCategory = (id, body) => api.patch(`/categories/${id}`, body);
