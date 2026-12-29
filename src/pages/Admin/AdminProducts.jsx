@@ -5,9 +5,11 @@ import {
   adjustStock,
   createProduct,
   createVariant,
+  deactivateProduct,
   deactivateVariant,
   getAdminProduct,
   listAdminProducts,
+  reactivateProduct,
   reactivateVariant,
   restockVariant,
   updateProduct,
@@ -19,11 +21,11 @@ import { Loading, Message, Pager, errorText } from './adminShared';
 // Product Management over the existing PROD and INV contracts: list and read every
 // product (including inactive), create/update products (prices, compare-at,
 // featured, baby-name personalization configuration, SEO meta),
-// create/update/deactivate/reactivate variants and restock or correct stock.
+// activate/deactivate products, create/update/deactivate/reactivate variants and restock or correct stock.
 
 const MISSING_CONTRACTS = [
   'product images (upload exists at /media/upload, but no route attaches an image to a product)',
-  'product and category activate / deactivate',
+  'category activate / deactivate',
 ];
 
 const parseAttributes = (text) =>
@@ -320,6 +322,42 @@ const NewVariant = ({ productId, onCreated }) => {
   );
 };
 
+const ProductStatus = ({ product, onChanged }) => {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const inFlight = useRef(false);
+
+  const toggle = async () => {
+    const question = product.isActive
+      ? `Deactivate "${product.name}"? It will be hidden from the store and cannot be bought.`
+      : `Reactivate "${product.name}"? It will be visible in the store again.`;
+    if (inFlight.current || !window.confirm(question)) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await (product.isActive ? deactivateProduct : reactivateProduct)(product.id);
+      setMessage({ ok: true, text: product.isActive ? 'Product deactivated.' : 'Product reactivated.' });
+      onChanged();
+    } catch (err) {
+      setMessage({ ok: false, text: errorText(err) });
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ marginBottom: 12 }}>
+      {!product.isActive && <p className="admin-msg is-error">This product is inactive and hidden from the store.</p>}
+      <button type="button" className="admin-btn is-outline" disabled={busy} onClick={toggle}>
+        {product.isActive ? 'Deactivate product' : 'Reactivate product'}
+      </button>
+      <Message value={message} />
+    </div>
+  );
+};
+
 const ProductEditor = ({ listed, categories, onSaved }) => {
   const state = useAsync(() => getAdminProduct(listed.id), [listed.id]);
   const [message, setMessage] = useState(null);
@@ -356,7 +394,7 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
         };
         return (
           <div>
-            {!product.isActive && <p className="admin-msg is-error">This product is inactive and hidden from the store.</p>}
+            <ProductStatus product={product} onChanged={reload} />
             <Message value={saveMessage} />
             <ProductForm
               key={JSON.stringify(initial)} // reset only when the backend values change
