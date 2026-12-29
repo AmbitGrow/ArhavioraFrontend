@@ -3,6 +3,7 @@ import { useAsync } from '../../hooks/useAsync';
 import {
   cancelAdminOrder,
   deliverOrder,
+  getAdminOrder,
   getOrderPayments,
   listAdminOrders,
   markOrderProcessing,
@@ -11,12 +12,13 @@ import {
 import { formatMoney } from '../../utils/currency';
 import { PURCHASING_ENABLED } from '../../config/release';
 import { blocksFulfilment, refundLabel } from '../../features/admin/refundState';
+import { OrderRecord } from '../../features/admin/OrderRecord';
 import { Loading, Message, ORDER_STATUSES, Pager, customerName, errorText, formatDateTime, statusText } from './adminShared';
 
 // Order Management (ORDER-007). Transitions follow the backend matrix:
 // PAID -> PROCESSING (status endpoint), PROCESSING -> SHIPPED (manual tracking),
-// SHIPPED -> DELIVERED, PENDING_PAYMENT/PAID -> CANCELLED. There is no admin
-// order-detail endpoint, so line items and addresses are not shown here.
+// SHIPPED -> DELIVERED, PENDING_PAYMENT/PAID -> CANCELLED. Opening an order
+// shows its purchase-time detail (ORDER-009).
 //
 // Cancelling a PAID order is refund-first (backend #513): the same cancel call
 // requests a full refund and answers 200 only once it is verified. Until then it
@@ -183,12 +185,16 @@ const OrderActions = ({ order, fulfilment, onDone }) => {
 
 // One payment-history read drives both the payments table and the actions.
 const OrderDetail = ({ order, onDone }) => {
+  const detail = useAsync(() => getAdminOrder(order.id), [order.id]);
   const state = useAsync(() => getOrderPayments(order.id), [order.id]);
   const fulfilment =
     state.loading || !state.data ? 'unknown' : blocksFulfilment(state.data.payments) ? 'blocked' : 'ok';
   return (
     <>
       <OrderActions order={order} fulfilment={fulfilment} onDone={onDone} />
+      <Loading state={detail} label="Loading order…">
+        {(d) => <OrderRecord order={d.order} />}
+      </Loading>
       <h3 style={{ fontSize: 14, margin: '16px 0 8px' }}>Payments</h3>
       <Payments order={order} state={state} />
     </>
