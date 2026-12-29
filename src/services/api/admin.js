@@ -4,8 +4,8 @@ import { PURCHASING_ENABLED } from '../../config/release';
 
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
-// Only routes that exist are wrapped here: there is no admin order-detail,
-// product-image or category active-state HTTP route.
+// Only routes that exist are wrapped here: there is no category
+// active-state HTTP route.
 
 const clean = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -29,6 +29,8 @@ export const getRecentOrders = (params) => api.get('/admin/dashboard/recent-orde
 // -> { orders: [{ id, orderNumber, status, totalAmount, currency, createdAt,
 //      customer: { id, email, firstName, lastName } }], pagination }
 export const listAdminOrders = (params) => api.get('/admin/orders', { params: clean(params) });
+// -> { order: { ...snapshot detail, customer, payments, cancelledAt, cancellationReason, statusHistory } }
+export const getAdminOrder = (id) => api.get(`/admin/orders/${id}`);
 // Each mutation -> { order } with trackingNumber, trackingCarrier, shippedAt, deliveredAt, updatedAt.
 // PAID -> PROCESSING is the only move the status endpoint accepts.
 export const markOrderProcessing = (id, note) =>
