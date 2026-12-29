@@ -24,10 +24,6 @@ import { Loading, Message, Pager, errorText } from './adminShared';
 // featured, baby-name personalization configuration, SEO meta),
 // activate/deactivate products, create/update/deactivate/reactivate variants and restock or correct stock.
 
-const MISSING_CONTRACTS = [
-  'category activate / deactivate',
-];
-
 const parseAttributes = (text) =>
   Object.fromEntries(
     text
@@ -448,13 +444,6 @@ export const AdminProducts = () => {
 
   return (
     <>
-      <div className="admin-card">
-        <h2>Not available in the current backend</h2>
-        <ul className="admin-muted" style={{ margin: 0, paddingLeft: 18 }}>
-          {MISSING_CONTRACTS.map((m) => <li key={m}>{m}</li>)}
-        </ul>
-      </div>
-
       <div className="admin-card">
         <div className="admin-actions" style={{ justifyContent: 'space-between' }}>
           <h2 style={{ margin: 0 }}>New product</h2>

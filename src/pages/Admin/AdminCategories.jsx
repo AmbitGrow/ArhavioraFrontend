@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { useAsync } from '../../hooks/useAsync';
-import { createCategory, listAdminCategories, updateCategory } from '../../services/api/admin';
+import { createCategory, listAdminCategories, setCategoryActive, updateCategory } from '../../services/api/admin';
 import { Loading, Message, Pager, errorText } from './adminShared';
 
 // Categories (CAT): create (name 2-100, description <= 1000, parent, display
-// order) and rename / describe. Lists active and inactive categories. The
-// backend has no category activate/deactivate or reorder route yet.
+// order), rename / describe and activate / deactivate. Lists active and inactive
+// categories. The backend has no category reorder route.
 
-const CategoryRow = ({ category, parentName, onSaved }) => {
+export const CategoryRow = ({ category, parentName, onSaved, onStatusChanged }) => {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: category.name, description: category.description || '' });
   const [busy, setBusy] = useState(false);
@@ -30,6 +30,25 @@ const CategoryRow = ({ category, parentName, onSaved }) => {
       setMessage({ ok: true, text: 'Category saved.' });
       setEditing(false);
       onSaved();
+    } catch (e) {
+      setMessage({ ok: false, text: errorText(e) });
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  const toggleActive = async () => {
+    const question = category.isActive
+      ? `Deactivate "${category.name}"? The category and its products will be hidden from the store and cannot be bought. Subcategories keep their own status.`
+      : `Reactivate "${category.name}"? The category and its active products will be visible in the store again.`;
+    if (inFlight.current || !window.confirm(question)) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await setCategoryActive(category.id, !category.isActive);
+      onStatusChanged(`"${category.name}" ${category.isActive ? 'deactivated' : 'reactivated'}.`);
     } catch (e) {
       setMessage({ ok: false, text: errorText(e) });
     } finally {
@@ -61,7 +80,12 @@ const CategoryRow = ({ category, parentName, onSaved }) => {
               <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
             </>
           ) : (
-            <button type="button" className="admin-btn is-outline" onClick={() => setEditing(true)}>Edit</button>
+            <>
+              <button type="button" className="admin-btn is-outline" disabled={busy} onClick={() => setEditing(true)}>Edit</button>
+              <button type="button" className="admin-btn is-outline" disabled={busy} onClick={toggleActive}>
+                {category.isActive ? 'Deactivate' : 'Reactivate'}
+              </button>
+            </>
           )}
         </div>
         <Message value={message} />
@@ -77,6 +101,12 @@ export const AdminCategories = () => {
   const [form, setForm] = useState({ name: '', description: '', parentId: '', displayOrder: '' });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  // Held here because a changed row remounts when the list reloads.
+  const [statusMessage, setStatusMessage] = useState(null);
+  const statusChanged = (text) => {
+    setStatusMessage({ ok: true, text });
+    state.reload();
+  };
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const order = form.displayOrder === '' ? null : Number(form.displayOrder);
   const valid = form.name.trim().length >= 2 && (order === null || (Number.isInteger(order) && order >= 0));
@@ -124,7 +154,8 @@ export const AdminCategories = () => {
       </div>
       <div className="admin-card">
         <h2>Categories</h2>
-        <p className="admin-muted">All categories, including inactive ones. Activation and reordering have no backend endpoint yet.</p>
+        <p className="admin-muted">All categories, including inactive ones. Reordering has no backend endpoint yet.</p>
+        <Message value={statusMessage} />
         <Loading state={state}>
           {(d) => (
             <>
@@ -138,6 +169,7 @@ export const AdminCategories = () => {
                         category={c}
                         parentName={d.categories.find((p) => p.id === c.parentId)?.name}
                         onSaved={state.reload}
+                        onStatusChanged={statusChanged}
                       />
                     ))}
                   </tbody>

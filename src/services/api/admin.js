@@ -4,8 +4,7 @@ import { PURCHASING_ENABLED } from '../../config/release';
 
 // Admin endpoints (backend develop). Every route below is server-authorized for
 // ADMIN / SUPER_ADMIN; the storefront's /admin guard is only a UI convenience.
-// Only routes that exist are wrapped here: there is no category active-state
-// HTTP route.
+// Only routes that exist are wrapped here.
 
 const clean = (params = {}) =>
   Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''));
@@ -104,3 +103,5 @@ export const listAdminCategories = (params) => api.get('/admin/categories', { pa
 // Category: create { name, description?, parentId?, displayOrder? }; update { name?, description? }. -> { category }
 export const createCategory = (body) => api.post('/categories', body);
 export const updateCategory = (id, body) => api.patch(`/categories/${id}`, body);
+// -> { category }. No cascade: products and subcategories keep their own state.
+export const setCategoryActive = (id, isActive) => api.patch(`/categories/${id}/status`, { isActive });
