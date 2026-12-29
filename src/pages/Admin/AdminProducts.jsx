@@ -16,6 +16,7 @@ import {
   updateVariant,
 } from '../../services/api/admin';
 import { formatMoney } from '../../utils/currency';
+import { ProductImages } from '../../features/admin/ProductImages';
 import { Loading, Message, Pager, errorText } from './adminShared';
 
 // Product Management over the existing PROD and INV contracts: list and read every
@@ -24,7 +25,6 @@ import { Loading, Message, Pager, errorText } from './adminShared';
 // activate/deactivate products, create/update/deactivate/reactivate variants and restock or correct stock.
 
 const MISSING_CONTRACTS = [
-  'product images (upload exists at /media/upload, but no route attaches an image to a product)',
   'category activate / deactivate',
 ];
 
@@ -406,6 +406,7 @@ const ProductEditor = ({ listed, categories, onSaved }) => {
                 reload();
               }}
             />
+            <ProductImages product={product} onChanged={reload} />
             <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Variants and stock</h3>
             <Message value={message} />
             <div className="admin-table-wrap">
@@ -463,7 +464,7 @@ export const AdminProducts = () => {
           <div style={{ marginTop: 12 }}>
             <p className="admin-muted">
               New products start active with a default variant and a stock of 0. After creating one, open it in the list
-              below to add stock. Images cannot be attached from this portal yet.
+              below to add stock and images.
             </p>
             <ProductForm categories={categories} submitLabel="Create product" onSaved={() => state.reload()} />
           </div>
