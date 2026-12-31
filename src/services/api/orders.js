@@ -10,8 +10,8 @@ export const listOrders = (params) => api.get('/orders', { params });
 export const getOrder = (id) => api.get(`/orders/${id}`);
 
 // POST /orders/:id/cancel (no body; the optional `reason` is not collected).
-// Allowed only while PENDING_PAYMENT or PAID; resolves { order } with the same
-// projection as getOrder. 409 when the order can no longer be cancelled, 404
+// Allowed only while PENDING_PAYMENT or PAID; resolves { order } with the base snapshot.
+// Re-read getOrder for tracking and lifecycle history. 409 when the order can no longer be cancelled, 404
 // for an unknown or foreign order. It does not start a refund.
 // While purchasing is disabled (config/release.js) it rejects without any request.
 export const cancelOrder = (id) =>
